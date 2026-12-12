@@ -1,6 +1,6 @@
 # Gizmo AI 💬
 
-**A premium, privacy-focused, and multimodal web client for Google's Gemini models.**
+**A local, free, and multimodal web client for Google's Gemini models.**
 
 Gizmo AI is a high-performance, zero-dependency chat interface designed with a native Apple-esque aesthetic. It runs entirely in your browser, connecting directly to the Google Gemini API. With its floating input design and high-density menus, Gizmo offers a top-tier user experience without the need for a backend or data harvesting.
 
@@ -53,7 +53,7 @@ Since Gizmo AI is a static web application, no installation or build tools are r
 2.  Open `index.html` in any modern browser (Chrome, Safari, Edge, Firefox).
 
 ### 2. Connect to Gemini
-1.  Obtain a free API key from **[Google AI Studio](https://aistudio.google.com/app/apikey)**.
+1.  Obtain a free or paid API key from **[Google AI Studio](https://aistudio.google.com/app/apikey)**.
 2.  In Gizmo, click the **Plus (+)** button on the floating input bar.
 3.  Paste your key into the **API Key** field.
 4.  Gizmo saves this locally to your browser; it is **never** sent to any third-party server.
@@ -62,6 +62,6 @@ Since Gizmo AI is a static web application, no installation or build tools are r
 
 ## Privacy & Security
 
+*   **Disclaimer:** If you use a free API key from google ai studio, they could use your anonymised data to train their models. If you use a paid API key your data will not be shared.
 *   **Client-Side Only:** There is no server between you and Google.
 *   **Local Storage:** Your chat history, model preferences, and API keys remain on your physical device.
-*   **Secure Input:** The interface is engineered to completely bypass credential managers, ensuring your data is handled purely as chat queries.
