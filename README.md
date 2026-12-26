@@ -8,10 +8,20 @@ Gizmo AI is a chat interface with a native, Apple-like look. It runs entirely in
 
 ---
 
-## What's new in v3
+## What's new in v3.1
+
+A rebuilt interface:
+
+*   Replies use the full reading width, and the input bar never covers the chat.
+*   Text you select stays selected while a reply is coming in, and the page stays put when you scroll up.
+*   Everything has one clear place: chat options behind **⋯**, all preferences under **Settings**.
+*   Light, dark or system theme.
+*   On phones: a slide-in chat list, larger buttons, and Enter starts a new line.
+
+## What's new in v3.0
 
 *   **Always current models:** the model menu is loaded from Google with your key. When Google retires a model, your chat moves to one that works.
-*   **Private web search:** search and link reading use Google's own tools, and only when the globe is on. v2 sent some messages through public proxies automatically. That is now an option in Settings, off by default.
+*   **Private web search:** search and link reading use Google's own tools, and only when Search is on. v2 sent some messages through public proxies automatically. That is now an option in Settings, off by default.
 *   **Room for your chats:** chats are stored in IndexedDB instead of the roughly 5 MB of localStorage. Your v2 chats are moved over the first time you open v3.
 *   **Search, export and import** your chats.
 *   **Code blocks** with syntax highlighting and a copy button.
@@ -25,7 +35,8 @@ Gizmo AI is a chat interface with a native, Apple-like look. It runs entirely in
 ## Features
 
 ### 🖥️ Interface
-*   Floating input bar, light and dark themes, resizable sidebar with chats grouped by date.
+*   Light and dark themes, and a resizable sidebar with chats grouped by date.
+*   Keyboard shortcuts: Ctrl/⌘ + K searches your chats, Ctrl/⌘ + Shift + O starts a new one.
 *   Edit messages, regenerate replies, and switch between versions of a conversation.
 *   Inputs are marked so that password managers leave them alone.
 
@@ -40,7 +51,7 @@ Gizmo AI is a chat interface with a native, Apple-like look. It runs entirely in
 *   Attach, drop or paste images, PDFs, Word documents, text and code, up to 14 MB per message.
 
 ### 🌱 Environmental awareness
-*   A rough estimate of the power and water used by each chat, with everyday comparisons. Click the ⓘ next to the token count.
+*   A rough estimate of the power and water used by each chat, with everyday comparisons. Click the token count at the top of a chat.
 
 ---
 
@@ -48,7 +59,7 @@ Gizmo AI is a chat interface with a native, Apple-like look. It runs entirely in
 
 1.  Open the [live demo](https://yuri2967.github.io/Gizmo-AI/), or download this repository and open `index.html`.
 2.  Get a free or paid API key from **[Google AI Studio](https://aistudio.google.com/app/apikey)**.
-3.  Paste it into the welcome window. You can change it later under **+ → Settings**.
+3.  Paste it into the welcome window. You can change it later under **Settings**.
 
 To install Gizmo as an app, open the live demo and choose *Install* (Chrome, Edge) or *Add to Home Screen / Dock* (Safari).
 
@@ -78,6 +89,7 @@ Plain HTML, CSS and JavaScript, without a build step.
 | `js/files.js` | Reading attachments |
 | `js/api.js` | Requests to Google and the optional proxies |
 | `js/app.js` | The interface |
+| `js/theme.js` | Sets the theme before the page is drawn |
 | `sw.js` | Offline support |
 | `vendor/` | Bundled libraries (marked, DOMPurify, KaTeX, highlight.js, pdf.js, mammoth) |
 

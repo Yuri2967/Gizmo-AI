@@ -30,7 +30,17 @@
         renderer: (t) => renderMath(t.tex, true)
     };
 
-    let highlighting = true;
+    // While a reply streams in, finished code blocks are parsed again and again. Colour each one once.
+    const highlighted = new Map();
+    function highlight(code, language) {
+        if (!language || !hljs.getLanguage(language) || code.length > 30000) return escapeHtml(code);
+        const key = `${language}\n${code}`;
+        if (!highlighted.has(key)) {
+            if (highlighted.size > 200) highlighted.clear();
+            highlighted.set(key, hljs.highlight(code, { language, ignoreIllegals: true }).value);
+        }
+        return highlighted.get(key);
+    }
 
     const parser = new marked.Marked({
         gfm: true,
@@ -42,10 +52,8 @@
             image: ({ href, text }) => `<a href="${escapeHtml(href)}">${escapeHtml(text || href)}</a>`,
             code({ text, lang }) {
                 const name = (lang || '').trim().split(/\s+/)[0].toLowerCase();
-                const known = name && hljs.getLanguage(name);
-                const code = known && highlighting ? hljs.highlight(text, { language: name, ignoreIllegals: true }).value : escapeHtml(text);
-                return `<div class="code-block"><div class="code-header"><span>${escapeHtml(name || 'text')}</span>` +
-                    `<button type="button" class="code-copy">Copy</button></div><pre><code>${code}</code></pre></div>\n`;
+                return `<div class="code-block"><div class="code-head"><span>${escapeHtml(name || 'text')}</span>` +
+                    `<button type="button" class="code-copy">Copy</button></div><pre tabindex="0"><code>${highlight(text, name)}</code></pre></div>\n`;
             },
             table(token) {
                 const cell = (c, tag) => `<${tag}${c.align ? ` align="${c.align}"` : ''}>${this.parser.parseInline(c.tokens)}</${tag}>`;
@@ -56,8 +64,7 @@
         }
     });
 
-    function markdown(text, { streaming = false } = {}) {
-        highlighting = !streaming; // re-highlighting on every chunk is slow in long replies
+    function markdown(text) {
         const html = parser.parse((text || '').trim().replace(/\r\n?/g, '\n'));
         return DOMPurify.sanitize(html, { ADD_TAGS: ['semantics', 'annotation'], ADD_ATTR: ['encoding'], FORBID_TAGS: ['img', 'form'] });
     }
@@ -65,7 +72,7 @@
     function plainText(md) {
         const el = document.createElement('div');
         el.innerHTML = markdown(md);
-        el.querySelectorAll('.katex-mathml, .code-header').forEach((n) => n.remove());
+        el.querySelectorAll('.katex-mathml, .code-head').forEach((n) => n.remove());
         return el.textContent.trim();
     }
 
@@ -86,53 +93,52 @@
         return node;
     }
 
+    function icon(name) {
+        const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+        svg.setAttribute('class', 'icon');
+        svg.setAttribute('aria-hidden', 'true');
+        const use = document.createElementNS('http://www.w3.org/2000/svg', 'use');
+        use.setAttribute('href', `#i-${name}`);
+        svg.append(use);
+        return svg;
+    }
+
+    // The site's first letter stands in until its icon has loaded, or when it has none.
     function favicon(source) {
+        const box = el('span', 'favicon', host(source).charAt(0).toUpperCase());
+        box.setAttribute('aria-hidden', 'true');
         const img = el('img');
-        img.src = `https://www.google.com/s2/favicons?domain=${encodeURIComponent(host(source))}&sz=32`;
-        img.width = img.height = 16;
         img.alt = '';
         img.referrerPolicy = 'no-referrer';
-        img.onerror = () => { img.style.display = 'none'; };
-        return img;
+        img.onload = () => box.replaceChildren(img);
+        img.src = `https://www.google.com/s2/favicons?domain=${encodeURIComponent(host(source))}&sz=32`;
+        return box;
     }
 
-    function chip(source, className) {
-        const a = el('a', className);
-        a.href = source.uri;
-        a.title = source.title || source.uri;
-        a.append(favicon(source), el('span', 'truncate', source.title || host(source)));
-        return a;
-    }
-
-    function sources(node, onToggle) {
+    function sources(node) {
         const list = node.sources || [];
-        const box = el('div', 'source-grounding-container');
+        const out = document.createDocumentFragment();
         if (list.length) {
-            const row = el('div', 'sources-top-row');
-            row.append(chip(list[0], 'compact-main-chip'));
-            if (list.length > 1) {
-                const open = !!node.sourcesExpanded;
-                const toggle = el('button', 'sources-toggle-pill');
-                toggle.type = 'button';
-                toggle.setAttribute('aria-expanded', String(open));
-                toggle.setAttribute('aria-label', open ? 'Hide sources' : `Show all ${list.length} sources`);
-                if (open) toggle.append(el('span', '', 'Close'));
-                else {
-                    const stack = el('span', 'source-icon-stack');
-                    list.slice(1, 4).forEach((s) => { const i = el('span', 'stacked-icon'); i.append(favicon(s)); stack.append(i); });
-                    if (list.length > 4) stack.append(el('span', 'stacked-more', `+${list.length - 4}`));
-                    toggle.append(stack);
-                }
-                toggle.append(el('span', open ? 'expand-chevron open' : 'expand-chevron', '⌄'));
-                toggle.onclick = onToggle;
-                row.append(toggle);
-            }
-            box.append(row);
-            if (node.sourcesExpanded && list.length > 1) {
-                const rest = el('div', 'expanded-list');
-                list.slice(1).forEach((s) => rest.append(chip(s, 'expanded-source-chip')));
-                box.append(rest);
-            }
+            const details = el('details', 'sources');
+            details.open = !!node.sourcesExpanded;
+            details.ontoggle = () => { node.sourcesExpanded = details.open; };
+            const summary = el('summary');
+            const stack = el('span', 'favicons');
+            stack.append(...list.slice(0, 3).map(favicon));
+            summary.append(stack, `${list.length} source${list.length === 1 ? '' : 's'}`, icon('down'));
+            const items = el('ul');
+            list.forEach((s) => {
+                const a = el('a');
+                a.href = s.uri;
+                const name = host(s);
+                a.append(favicon(s), el('span', 'source-title', s.title || name));
+                if (s.title && s.title !== name) a.append(el('span', 'source-host', name));
+                const li = el('li');
+                li.append(a);
+                items.append(li);
+            });
+            details.append(summary, items);
+            out.append(details);
         }
         if (node.searchEntry) {
             // Google asks apps to show its search suggestions as supplied. The sandbox keeps scripts off.
@@ -140,10 +146,10 @@
             frame.title = 'Google Search suggestions';
             frame.setAttribute('sandbox', 'allow-popups allow-popups-to-escape-sandbox');
             frame.srcdoc = `<base target="_blank"><style>body{margin:0}</style>${node.searchEntry}`;
-            box.append(frame);
+            out.append(frame);
         }
-        return box.childNodes.length ? box : null;
+        return out;
     }
 
-    Object.assign(Gizmo, { render: { markdown, plainText, sources, el } });
+    Object.assign(Gizmo, { render: { markdown, plainText, sources, el, icon } });
 })();
