@@ -118,21 +118,23 @@ document.addEventListener('DOMContentLoaded', async () => {
         if (refocus) anchor.focus();
     }
 
-    // Items: { heading } or { label, icon, checked, danger, run }
-    function openMenu(anchor, items, onClose) {
+    // Items: { heading }, { node } or { label, icon, checked, danger, run }. A `label` makes it a panel instead of a menu.
+    function openMenu(anchor, items, onClose, label, toggles) {
         const same = menu && menu.anchor === anchor;
         closeMenu(false);
         if (same) return;
         const element = el('div', 'menu');
-        element.setAttribute('role', 'menu');
+        element.setAttribute('role', label ? 'dialog' : 'menu');
+        if (label) element.setAttribute('aria-label', label);
         items.forEach((item) => {
             if (item.heading) { element.append(el('div', 'menu-heading', item.heading)); return; }
+            if (item.node) { element.append(item.node); return; }
             const b = button(item.danger ? 'danger' : '', undefined, () => { closeMenu(true); item.run(); });
             if (item.icon) b.append(icon(item.icon));
             b.append(el('span', '', item.label));
             const choice = item.checked !== undefined;
-            b.setAttribute('role', choice ? 'menuitemradio' : 'menuitem');
-            if (choice) b.setAttribute('aria-checked', String(item.checked));
+            if (!label) b.setAttribute('role', choice ? (toggles ? 'menuitemcheckbox' : 'menuitemradio') : 'menuitem');
+            if (choice) b.setAttribute(label ? 'aria-pressed' : 'aria-checked', String(item.checked));
             if (item.checked) { const tick = icon('check'); tick.classList.add('tick'); b.append(tick); }
             element.append(b);
         });
@@ -148,7 +150,7 @@ document.addEventListener('DOMContentLoaded', async () => {
         element.style.maxHeight = `${Math.min(420, down ? below : above)}px`;
         element.style[down ? 'top' : 'bottom'] = `${down ? a.bottom + 6 : innerHeight - a.top + 6}px`;
         element.style.left = `${Math.max(8, Math.min(a.right - element.offsetWidth, innerWidth - element.offsetWidth - 8))}px`;
-        (element.querySelector('[aria-checked="true"]') || element.querySelector('button')).focus();
+        (element.querySelector('[aria-checked="true"], [aria-pressed="true"]') || element.querySelector('button')).focus();
     }
 
     document.addEventListener('pointerdown', (e) => {
@@ -157,7 +159,7 @@ document.addEventListener('DOMContentLoaded', async () => {
     window.addEventListener('resize', () => closeMenu(false));
     document.addEventListener('keydown', (e) => {
         if (menu) {
-            const items = [...menu.element.querySelectorAll('button')];
+            const items = [...menu.element.querySelectorAll('button, input')].filter((n) => !n.hidden);
             const at = items.indexOf(document.activeElement);
             const target = { ArrowDown: at + 1, ArrowUp: at < 0 ? -1 : at - 1, Home: 0, End: -1 }[e.key];
             if (target !== undefined) { e.preventDefault(); items[(target + items.length) % items.length].focus(); }
@@ -177,8 +179,11 @@ document.addEventListener('DOMContentLoaded', async () => {
     const modelName = (id) => (models.find((m) => m.id === id) || {}).name || core.prettyName(id);
     const showModel = () => {
         const name = modelName(current.model);
-        $('model-name').textContent = name;
+        // Phones have no room for the word Gemini.
+        const [, brand, rest] = /^(Gemini )?(.*)$/.exec(name);
+        $('model-name').replaceChildren(el('span', 'brand', brand || ''), rest);
         $('model').setAttribute('aria-label', `Model: ${name}`);
+        showBar();
     };
 
     $('model').addEventListener('click', () => {
@@ -356,11 +361,102 @@ document.addEventListener('DOMContentLoaded', async () => {
         $('token-count').textContent = current.tokens.toLocaleString('nl-NL');
     }
 
-    function showWebToggle() {
-        const b = $('web-search');
-        b.setAttribute('aria-pressed', String(current.webSearch));
-        b.title = current.webSearch ? 'Web search is on for this chat' : 'Web search is off for this chat';
+    /* ---------- Tools and reply options in the prompt bar ---------- */
+
+    const TOOLS = [
+        { key: 'webSearch', icon: 'globe', label: 'Search', title: 'Search the web and read links' },
+        { key: 'googleMaps', icon: 'pin', label: 'Maps', title: 'Look up places in Google Maps (usually needs a paid key)' },
+        { key: 'runCode', icon: 'code', label: 'Code', title: 'Run code for calculations and charts' }
+    ];
+    const toolsForModel = () => TOOLS.filter((t) => core.toolSupport(current.model)[t.key]);
+
+    function toggleTool(tool) {
+        current[tool.key] = !current[tool.key];
+        if (!core.isEmptySession(current)) save(current);
+        showBar();
     }
+
+    const toolButtons = TOOLS.map((tool) => {
+        const b = button('bar-btn', undefined, () => toggleTool(tool));
+        b.append(icon(tool.icon), el('span', '', tool.label));
+        b.title = tool.title;
+        b.setAttribute('aria-label', tool.title);
+        $('tool-row').append(b);
+        return b;
+    });
+    // Narrow windows have one button for all tools.
+    $('tools').addEventListener('click', () => {
+        openMenu($('tools'), toolsForModel().map((t) => ({ label: t.title.replace(/ \(.*/, ''), icon: t.icon, checked: current[t.key], run: () => toggleTool(t) })), undefined, undefined, true);
+    });
+
+    const storedTemperature = () => { const t = settings.get('temperature', null); return t === null ? null : parseFloat(t); };
+    const formatTemperature = (t) => t.toLocaleString('nl-NL', { minimumFractionDigits: 1 });
+
+    function showBar() {
+        const usable = toolsForModel();
+        TOOLS.forEach((tool, i) => {
+            const on = !!current[tool.key];
+            toolButtons[i].hidden = !usable.includes(tool);
+            toolButtons[i].classList.toggle('on', on);
+            toolButtons[i].setAttribute('aria-pressed', String(on));
+        });
+        const active = usable.filter((t) => current[t.key]).map((t) => t.label);
+        $('tools').classList.toggle('on', active.length > 0);
+        $('tools').title = active.length ? `Tools: ${active.join(', ')}` : 'Tools';
+        $('tools').setAttribute('aria-label', $('tools').title);
+
+        const hasLevels = core.thinkingLevels(current.model).length > 0;
+        const level = core.thinkingFor(current.model, settings.get('thinking', ''));
+        const temperature = core.hasTemperature(current.model) ? storedTemperature() : null;
+        const shown = [];
+        if (hasLevels) shown.push(level ? level.label : 'Auto');
+        if (temperature !== null) shown.push(formatTemperature(temperature));
+        const b = $('reply-options');
+        b.replaceChildren(icon(hasLevels ? 'thinking' : 'settings'), el('span', '', shown.join(' · ') || 'Auto'));
+        b.classList.toggle('auto', !level && temperature === null);
+        b.title = [hasLevels && `Thinking: ${level ? level.label : 'Auto'}`, temperature !== null && `Temperature: ${formatTemperature(temperature)}`].filter(Boolean).join(', ') || 'Reply options';
+        b.setAttribute('aria-label', b.title);
+    }
+
+    function temperatureControl() {
+        const box = el('div', 'menu-setting');
+        const row = el('div', 'inline');
+        const label = el('label', '', 'Temperature');
+        const value = el('output');
+        const slider = el('input');
+        Object.assign(slider, { type: 'range', min: '0', max: '2', step: '0.1', id: 'temperature' });
+        label.htmlFor = value.htmlFor = slider.id;
+        const show = () => {
+            const t = storedTemperature();
+            slider.value = t === null ? '1' : String(t);
+            value.textContent = t === null ? 'Auto' : formatTemperature(t);
+            reset.hidden = t === null;
+            showBar();
+        };
+        const reset = button('', 'Reset', () => { settings.set('temperature', null); show(); slider.focus(); });
+        reset.setAttribute('aria-label', 'Reset temperature');
+        slider.oninput = () => { settings.set('temperature', slider.value); show(); };
+        row.append(label, value, reset);
+        box.append(row, slider);
+        show();
+        return box;
+    }
+
+    $('reply-options').addEventListener('click', () => {
+        const items = [];
+        const levels = core.thinkingLevels(current.model);
+        if (levels.length) {
+            const chosen = core.thinkingFor(current.model, settings.get('thinking', ''));
+            items.push({ heading: 'Thinking' });
+            [{ value: '', label: 'Auto' }, ...levels].forEach((level) => items.push({
+                label: level.label,
+                checked: level.value === (chosen ? chosen.value : ''),
+                run() { settings.set('thinking', level.value); showBar(); }
+            }));
+        }
+        items.push({ node: core.hasTemperature(current.model) ? temperatureControl() : el('p', 'menu-note', 'Google sets the temperature for this model.') });
+        openMenu($('reply-options'), items, undefined, 'Reply options');
+    });
 
     function openChat(session) {
         editingId = null;
@@ -368,7 +464,6 @@ document.addEventListener('DOMContentLoaded', async () => {
         current = session || core.createSession(settings.get('selectedModel', core.DEFAULT_MODEL));
         settings.set('gizmo_current_id', session ? session.id : null);
         checkModel();
-        showWebToggle();
         renderChat(true);
         renderChatList();
         scrollToBottom(false);
@@ -377,12 +472,6 @@ document.addEventListener('DOMContentLoaded', async () => {
     }
     $('new-chat').addEventListener('click', () => openChat(null));
     $('new-chat-top').addEventListener('click', () => openChat(null));
-
-    $('web-search').addEventListener('click', () => {
-        current.webSearch = !current.webSearch;
-        if (!core.isEmptySession(current)) save(current);
-        showWebToggle();
-    });
 
     /* ---------- Scrolling ---------- */
 
@@ -451,7 +540,9 @@ document.addEventListener('DOMContentLoaded', async () => {
             return;
         }
         if (active && !text) {
-            box.replaceChildren(el('div', 'waiting', generation.status || 'Thinking'));
+            // Thought summaries come in sections. The latest heading says what the model is doing.
+            const step = [...(node.thoughts || '').matchAll(/^\*\*(.+?)\*\*\s*$/gm)].pop();
+            box.replaceChildren(el('div', 'waiting', (step && step[1]) || generation.status || 'Thinking'));
             return;
         }
         let prose = box.querySelector(':scope > .prose');
@@ -459,9 +550,26 @@ document.addEventListener('DOMContentLoaded', async () => {
         while (prose.nextSibling) prose.nextSibling.remove();
         if (text) updateHtml(prose, render.markdown(text));
         else prose.remove();
+        fillThoughts(box, node);
         if (active) return;
+        if (node.attachments) box.append(messageFiles(node));
         if (node.notice) box.append(el('p', 'notice', node.notice));
         box.append(render.sources(node));
+    }
+
+    function fillThoughts(box, node) {
+        if (!node.thoughts) return;
+        let details = box.querySelector(':scope > .thoughts');
+        if (!details) {
+            details = el('details', 'thoughts');
+            const summary = el('summary', '', 'Thoughts');
+            summary.append(icon('down'));
+            details.append(summary, el('div', 'prose'));
+            box.prepend(details);
+        }
+        if (Number(details.dataset.length) === node.thoughts.length) return;
+        details.dataset.length = node.thoughts.length;
+        updateHtml(details.lastChild, render.markdown(node.thoughts));
     }
 
     function fileCard(name) {
@@ -581,7 +689,7 @@ document.addEventListener('DOMContentLoaded', async () => {
     function messageElement(node, siblings, isLast) {
         const message = el('article', `message ${node.role}`);
         message.setAttribute('aria-label', node.role === 'user' ? 'You' : 'Gizmo');
-        if (node.attachments) message.append(messageFiles(node));
+        if (node.attachments && node.role === 'user') message.append(messageFiles(node));
         if (node.id === editingId) { message.append(editor(node)); return message; }
         if (node.role === 'user') {
             const text = core.nodeText(node).trim();
@@ -711,63 +819,113 @@ document.addEventListener('DOMContentLoaded', async () => {
         PROHIBITED_CONTENT: 'Google stopped this reply because of its content policy.'
     };
 
+    // Google's answers decide these, so they are only remembered until the page is closed or the key changes.
+    const refusesSearch = new Set();     // models that cannot search with this key
+    const thinkingLimits = new Map();    // model -> 1: no thought summaries, 2: no thinking options at all
+
+    function countTokens(session, model, usage) {
+        if (!usage) return;
+        const total = core.usageTotal(usage);
+        session.tokens += total;
+        session.weightedTokens += total * core.impactMultiplier(model);
+    }
+
+    function addSources(list, more) {
+        more.forEach((s) => { if (!list.some((x) => x.uri === s.uri)) list.push(s); });
+    }
+
+    class SearchError extends Error {}
+
+    // Has another Google model do the searching, for models that may not.
+    async function searchWithHelper(gen, helper, path) {
+        const found = { text: '', sources: [], searchEntry: '' };
+        const request = core.buildRequest(path, { model: helper, limit: 4, tools: ['google_search', 'url_context'], instructions: core.SEARCH_INSTRUCTIONS, thinking: 'fastest', local: localDetails() });
+        let usage = null;
+        try {
+            await api.stream(helper, request, apiKey(), gen.controller.signal, (event) => {
+                if (event.error) throw new Error(event.error);
+                found.text += event.text;
+                if (event.usage) usage = event.usage;
+                if (event.searchEntry) found.searchEntry = event.searchEntry;
+                addSources(found.sources, event.sources);
+            });
+        } finally { countTokens(gen.session, helper, usage); }
+        if (!found.text.trim()) throw new Error('The search returned nothing.');
+        return found;
+    }
+
     async function runAttempt(gen, attempt, path, urls) {
         const { session, node, controller } = gen;
-        const question = path[path.length - 1];
-        let context = '';
-        let webSources = [];
-        if (attempt.proxy) {
-            gen.status = urls.length ? 'Reading links' : 'Searching the web';
-            updateReply(gen);
-            ({ context, sources: webSources } = await api.proxyContext(core.nodeText(question), urls, controller.signal));
-        }
-        gen.status = attempt.tools.length ? 'Searching the web' : '';
+        gen.status = attempt.search || attempt.helper || attempt.outside ? 'Searching the web'
+            : attempt.linksOnly ? 'Reading links' : attempt.tools.includes('google_maps') ? 'Checking Google Maps' : '';
         updateReply(gen);
+        let found = null;
+        if (attempt.helper || attempt.outside) {
+            try {
+                found = attempt.helper ? await searchWithHelper(gen, attempt.helper, path)
+                    : await api.searchOutside(core.nodeText(path[path.length - 1]), urls, settings.get('tavilyKey', ''), controller.signal);
+            } catch (e) {
+                if (controller.signal.aborted) throw e;
+                console.warn('Search fallback failed', e);
+                throw new SearchError(e.message);
+            }
+            gen.status = '';
+            updateReply(gen);
+        }
 
-        const temperature = settings.get('temperature', null);
+        const limit = thinkingLimits.get(node.model) || 0;
         const request = core.buildRequest(path, {
             model: node.model,
             limit: parseInt(settings.get('historyLimit', '10'), 10) || 0,
-            context,
+            context: found ? core.webContext(found.text) : '',
             tools: attempt.tools,
             instructions: settings.get('instructions', ''),
-            thinking: settings.get('thinking', ''),
-            temperature: temperature === null ? null : parseFloat(temperature),
-            now: new Date().toLocaleString(),
-            timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone
+            thinking: limit > 1 ? '' : settings.get('thinking', ''),
+            thoughts: !limit,
+            temperature: storedTemperature(),
+            local: localDetails(),
+            location: place
         });
 
         let usage = null, finish = '', lastSave = Date.now();
-        const sources = [...webSources];
+        const sources = found ? [...found.sources] : [];
+        if (found && found.searchEntry) node.searchEntry = found.searchEntry;
         try {
             await api.stream(node.model, request, apiKey(), controller.signal, (event) => {
                 if (event.error) throw new api.ApiError(500, event.error);
-                if (event.text) node.parts[0].text += event.text;
+                node.parts[0].text += event.text;
+                if (event.thoughts) node.thoughts = (node.thoughts || '') + event.thoughts;
+                if (event.images.length) node.attachments = [...(node.attachments || []), ...event.images];
                 if (event.usage) usage = event.usage;
                 if (event.searchEntry) node.searchEntry = event.searchEntry;
                 finish = event.blockReason || event.finishReason || finish;
-                event.sources.forEach((s) => { if (!sources.some((x) => x.uri === s.uri)) sources.push(s); });
-                if (event.text) updateReply(gen);
+                addSources(sources, event.sources);
+                if (event.text || event.thoughts) updateReply(gen);
                 // So that a crash or reload keeps most of a long reply.
                 if (Date.now() - lastSave > 3000) { lastSave = Date.now(); save(session); }
             });
         } finally {
             node.sources = sources;
-            if (usage) {
-                const total = core.usageTotal(usage);
-                session.tokens += total;
-                session.weightedTokens += total * core.impactMultiplier(node.model);
-            }
+            countTokens(session, node.model, usage);
         }
         if (finish && finish !== 'STOP') node.notice = FINISH_NOTES[finish] || `Google ended this reply early (${finish}).`;
-        if (!core.nodeText(node)) throw new Error(node.notice || 'The model sent an empty reply. Try again.');
+        if (!core.nodeText(node) && !node.attachments) throw new Error(node.notice || 'The model sent an empty reply. Try again.');
     }
 
-    function explain(error, gen, usedTools) {
+    const searchAdvice = () => `Google limits web search on free keys. ${settings.get('webProxy', '') === '1'
+        ? 'The search outside Google did not work either.'
+        : 'Turn off Search and try again, or allow searching outside Google in Settings.'}`;
+
+    function explain(error, gen, tools) {
+        if (error instanceof SearchError) return `${searchAdvice()}\n\n${error.message}`;
         if (error.badKey) return 'Google did not accept your API key. Check it in Settings.';
         if (error.status === 404) return `${modelName(gen.node.model)} is not available for your key. Pick another model and regenerate.`;
-        if (usedTools && [400, 403, 429].includes(error.status)) {
-            return `Google refused this web search. Search may not be included with your key or this model, or you may have reached a limit. Turn off Search and try again, or allow public proxies in Settings.\n\n${error.message}`;
+        if (tools.length && [400, 403, 429].includes(error.status)) {
+            const advice = [];
+            if (tools.includes('google_maps')) advice.push('Google Maps usually needs a paid key, so turn off Maps and try again.');
+            else if (tools.includes('google_search')) advice.push(searchAdvice());
+            else advice.push('You may have reached a limit. Turn off the tool or pick another model.');
+            return `Google refused this message with its tools on. ${advice.join(' ')}\n\n${error.message}`;
         }
         if (error.status === 429) return `You have reached Google's usage limit for this model. Wait a minute or pick another model.\n\n${error.message}`;
         return error.message || 'Something went wrong.';
@@ -778,16 +936,39 @@ document.addEventListener('DOMContentLoaded', async () => {
         const path = core.getPath(session, node.parentId);
         const question = path[path.length - 1];
         const urls = core.extractUrls(core.nodeText(question));
-        const attempts = core.webAttempts({ enabled: session.webSearch, model: node.model, urls, proxy: settings.get('webProxy', '') === '1' });
+        let attempts = core.toolAttempts({ chat: session, model: node.model, urls, helpers: core.searchHelpers(models), outside: settings.get('webProxy', '') === '1' });
+        const { tools } = attempts[0];
+        const mapsDropped = tools.includes('google_maps');
+        // Skip a search that is known to be refused, unless there is nothing else to try.
+        if (attempts.length > 1 && refusesSearch.has(node.model)) attempts = attempts.slice(1);
+        let refusal = null;
         try {
             for (let i = 0; i < attempts.length; i++) {
+                const attempt = attempts[i];
                 try {
-                    await runAttempt(gen, attempts[i], path, urls);
-                    if (i > 0 && !attempts[i].proxy) node.notice = [node.notice, 'Google Search was not available, so only the links in your message were read.'].filter(Boolean).join(' ');
+                    await runAttempt(gen, attempt, path, urls);
+                    if (session.webSearch && !attempt.search) {
+                        if (refusal && refusal.search) refusesSearch.add(node.model);
+                        const notes = [node.notice];
+                        if (attempt.helper) notes.push(`${modelName(attempt.helper)} did the web search for this reply.`);
+                        if (attempt.outside) notes.push(`Google refused this search, so ${urls.length ? 'tavily.com read your links' : 'it went through tavily.com'}.`);
+                        if (attempt.linksOnly) notes.push('Google Search was not available, so only the links in your message were read.');
+                        if (mapsDropped) notes.push('Google Maps was not used.');
+                        node.notice = notes.filter(Boolean).join(' ');
+                    }
                     break;
                 } catch (e) {
-                    const refused = [400, 403, 429].includes(e.status) && !e.badKey && !core.nodeText(node);
-                    if (!refused || i === attempts.length - 1) throw e;
+                    const untouched = !core.nodeText(node) && !controller.signal.aborted;
+                    const step = thinkingLimits.get(node.model) || 0;
+                    if (untouched && e.status === 400 && /think|thought/i.test(e.message) && step < 2) {
+                        thinkingLimits.set(node.model, step + 1);
+                        i -= 1; // the same attempt again, without the option Google objects to
+                        continue;
+                    }
+                    const refused = untouched && !e.badKey && (e instanceof SearchError || [400, 403, 429].includes(e.status));
+                    // The first refusal explains the most, unless a search outside Google failed too.
+                    if (refused && !(e instanceof SearchError)) refusal = refusal || { error: e, search: attempt.search };
+                    if (!refused || i === attempts.length - 1) throw (refused && refusal && !(e instanceof SearchError) ? refusal.error : e);
                 }
             }
         } catch (e) {
@@ -796,7 +977,7 @@ document.addEventListener('DOMContentLoaded', async () => {
                 node.notice = hasText ? 'You stopped this reply.' : 'You stopped this reply before it started.';
             } else {
                 console.error(e);
-                const message = explain(e, gen, session.webSearch);
+                const message = explain(e, gen, tools);
                 if (hasText) node.notice = `This reply was cut off. ${message}`;
                 else { node.isError = true; node.notice = ''; node.parts[0].text = message; }
                 // A file Google cannot read would otherwise make every later message fail too.
@@ -812,7 +993,36 @@ document.addEventListener('DOMContentLoaded', async () => {
             if (current === session) renderChat();
             showSend();
             renderChatList();
+            updateLocation();
         }
+    }
+
+    /* ---------- Details about this device ---------- */
+
+    function localDetails() {
+        const share = settings.get('shareDevice', '1') === '1';
+        return core.localContext({
+            date: new Date(),
+            timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone,
+            device: share && core.deviceName(navigator.userAgent, navigator.maxTouchPoints),
+            language: share && navigator.language,
+            location: place
+        });
+    }
+
+    // Refreshed in the background, so a message never has to wait for it.
+    let place = null;
+    function updateLocation(onFail) {
+        if (settings.get('shareLocation', '') !== '1') { place = null; return; }
+        if (!navigator.geolocation) { if (onFail) onFail(); return; }
+        const round = (n) => Math.round(n * 1000) / 1000;
+        navigator.geolocation.getCurrentPosition(({ coords }) => {
+            if (settings.get('shareLocation', '') === '1') place = { latitude: round(coords.latitude), longitude: round(coords.longitude) };
+        }, (e) => {
+            console.warn('Location not available', e.message);
+            place = null;
+            if (onFail) onFail();
+        }, { maximumAge: 300000, timeout: 15000 });
     }
 
     sendBtn.addEventListener('click', () => { if (generation) generation.controller.abort(); else submit(); });
@@ -896,6 +1106,7 @@ document.addEventListener('DOMContentLoaded', async () => {
         const key = value.trim();
         settings.set('userApiKey', key);
         settings.set('gizmo_models', null);
+        refusesSearch.clear();
         if (!key) { keyStatus('No key saved.'); return false; }
         keyStatus('Checking...');
         try {
@@ -922,14 +1133,6 @@ document.addEventListener('DOMContentLoaded', async () => {
     $('welcome-save').addEventListener('click', saveWelcomeKey);
     $('welcome-key').addEventListener('keydown', (e) => { if (e.key === 'Enter') saveWelcomeKey(); });
 
-    function showTemperature() {
-        const value = settings.get('temperature', null);
-        $('set-temp-on').checked = value !== null;
-        $('temp-row').hidden = value === null;
-        $('set-temp').value = value === null ? '1' : value;
-        $('temp-value').textContent = Number($('set-temp').value).toLocaleString('nl-NL', { minimumFractionDigits: 1 });
-    }
-
     function openSettings(keepStatus) {
         if (body.classList.contains('drawer-open')) closeDrawer();
         $('set-key').value = apiKey();
@@ -938,9 +1141,11 @@ document.addEventListener('DOMContentLoaded', async () => {
         document.querySelectorAll('input[name="theme"]').forEach((r) => { r.checked = r.value === theme; });
         $('set-memory').value = settings.get('historyLimit', '10');
         $('set-instructions').value = settings.get('instructions', core.DEFAULT_INSTRUCTIONS);
-        $('set-thinking').value = settings.get('thinking', '');
+        $('set-device').checked = settings.get('shareDevice', '1') === '1';
+        $('set-location').checked = settings.get('shareLocation', '') === '1';
         $('set-proxy').checked = settings.get('webProxy', '') === '1';
-        showTemperature();
+        $('set-tavily').value = settings.get('tavilyKey', '');
+        $('tavily-row').hidden = !$('set-proxy').checked;
         $('settings-dialog').showModal();
         $('settings-dialog').querySelector('.dialog-body').scrollTop = 0;
     }
@@ -955,10 +1160,17 @@ document.addEventListener('DOMContentLoaded', async () => {
         settings.set('instructions', null);
         $('set-instructions').value = core.DEFAULT_INSTRUCTIONS;
     });
-    $('set-thinking').addEventListener('change', (e) => settings.set('thinking', e.target.value));
-    $('set-temp-on').addEventListener('change', (e) => { settings.set('temperature', e.target.checked ? '1' : null); showTemperature(); });
-    $('set-temp').addEventListener('input', (e) => { settings.set('temperature', e.target.value); showTemperature(); });
-    $('set-proxy').addEventListener('change', (e) => settings.set('webProxy', e.target.checked ? '1' : null));
+    $('set-device').addEventListener('change', (e) => settings.set('shareDevice', e.target.checked ? null : '0'));
+    $('set-location').addEventListener('change', (e) => {
+        settings.set('shareLocation', e.target.checked ? '1' : null);
+        updateLocation(() => {
+            settings.set('shareLocation', null);
+            $('set-location').checked = false;
+            toast('Your location is not available. Check whether your browser allows it for this page.');
+        });
+    });
+    $('set-proxy').addEventListener('change', (e) => { settings.set('webProxy', e.target.checked ? '1' : null); $('tavily-row').hidden = !e.target.checked; });
+    $('set-tavily').addEventListener('input', (e) => settings.set('tavilyKey', e.target.value.trim()));
     $('version').textContent = `Gizmo ${core.VERSION}`;
 
     $('export-all').addEventListener('click', () => {
@@ -1031,7 +1243,6 @@ document.addEventListener('DOMContentLoaded', async () => {
             const follow = following;
             current = replaced;
             showModel();
-            showWebToggle();
             renderChat(true);
             if (follow) scrollToBottom(false); else scroller.scrollTop = top;
         } else if (!replaced && !core.isEmptySession(current)) openChat(null);
@@ -1056,6 +1267,7 @@ document.addEventListener('DOMContentLoaded', async () => {
         if (n.role === 'model' && !core.nodeText(n) && !n.notice) n.notice = 'This reply was interrupted.';
     }));
 
+    updateLocation();
     const staleModels = loadCachedModels();
     openChat(sessions.get(settings.get('gizmo_current_id', '')));
 

@@ -4,7 +4,7 @@ const assert = require('node:assert/strict');
 const core = require('../js/core.js');
 
 const impact = core.impactMultiplier;
-const opts = (extra) => ({ model: 'gemini-3.5-flash-lite', limit: 0, now: 'now', timeZone: 'UTC', tools: [], ...extra });
+const opts = (extra) => ({ model: 'gemini-3.5-flash-lite', limit: 0, local: 'Date: today', tools: [], ...extra });
 
 function chat(...turns) {
     const s = core.createSession(core.DEFAULT_MODEL);
@@ -87,18 +87,88 @@ test('oldest attachments are dropped first when a request is too big', () => {
 test('settings map to what each model family accepts', () => {
     const path = core.getPath(chat(['user', 'q']));
     const cfg = (model) => core.buildRequest(path, opts({ model, thinking: 'low', temperature: 0 }));
-    assert.deepEqual(cfg('gemini-3.8-flash').generationConfig, { temperature: 0, thinkingConfig: { thinkingLevel: 'low' } });
+    assert.deepEqual(cfg('gemini-3.8-flash').generationConfig, { thinkingConfig: { thinkingLevel: 'low' } });
+    assert.equal(cfg('gemini-2.5-flash').generationConfig.temperature, 0);
     assert.deepEqual(cfg('gemini-2.5-flash').generationConfig.thinkingConfig, { thinkingBudget: 1024 });
-    assert.deepEqual(cfg('gemma-4-31b-it').generationConfig, { temperature: 0 });
+    const thinking = (model, level) => (core.buildRequest(path, opts({ model, thinking: level })).generationConfig || {}).thinkingConfig;
+    assert.deepEqual(thinking('gemini-3.5-flash-lite', 'fastest'), { thinkingLevel: 'minimal' });
+    assert.deepEqual(thinking('gemini-helium', 'fastest'), { thinkingLevel: 'minimal' });
+    assert.deepEqual(thinking('gemini-3.8-flash', 'fastest'), { thinkingLevel: 'low' });
+    assert.deepEqual(thinking('gemini-4-neon', 'fastest'), { thinkingLevel: 'low' });
+    assert.deepEqual(thinking('gemini-2.5-flash', 'fastest'), { thinkingBudget: 0 });
+    assert.deepEqual(thinking('gemini-2.5-pro', 'fastest'), { thinkingBudget: 128 });
+    assert.deepEqual(thinking('gemma-4-31b-it', 'fastest'), { thinkingLevel: 'minimal' });
+    assert.deepEqual(thinking('gemma-4-31b-it', 'low'), { thinkingLevel: 'minimal' });
+    assert.deepEqual(thinking('gemma-4-31b-it', 'medium'), { thinkingLevel: 'high' });
+    assert.equal(thinking('gemma-3-27b-it', 'high'), undefined);
+    assert.equal(thinking('gemini-3.8-flash', ''), undefined);
+    assert.deepEqual(cfg('gemma-4-31b-it').generationConfig, { temperature: 0, thinkingConfig: { thinkingLevel: 'minimal' } });
     assert.equal(cfg('gemma-3-27b-it').systemInstruction, undefined);
     assert.equal(core.buildRequest(path, opts()).generationConfig, undefined);
 });
 
-test('proxies are only used when search is on and they are allowed', () => {
-    const plan = (o) => core.webAttempts({ model: 'gemini-3.8-flash', urls: [], ...o });
-    assert.deepEqual(plan({ enabled: false, proxy: true }), [{ tools: [] }]);
-    assert.ok(!plan({ enabled: true, proxy: false, urls: ['https://a.nl'] }).some((a) => a.proxy));
-    assert.ok(plan({ enabled: true, proxy: true }).at(-1).proxy);
+test('each model only offers thinking levels it accepts', () => {
+    const labels = (model) => core.thinkingLevels(model).map((l) => l.label);
+    assert.deepEqual(labels('gemini-3.8-flash'), ['Low', 'Medium', 'High']);
+    assert.deepEqual(labels('gemini-3.5-flash-lite'), ['Minimal', 'Low', 'Medium', 'High']);
+    assert.deepEqual(labels('gemini-helium'), ['Minimal', 'Low', 'Medium', 'High', 'Extra high']);
+    assert.deepEqual(labels('gemini-2.5-flash'), ['None', 'Low', 'Medium', 'High']);
+    assert.deepEqual(labels('gemma-4-31b-it'), ['None', 'On']);
+    assert.deepEqual(labels('gemma-3-27b-it'), []);
+    assert.equal(core.thinkingFor('gemini-3.8-flash', 'xhigh').value, 'high');
+    assert.equal(core.thinkingFor('gemini-3.8-flash', ''), null);
+});
+
+test('thought summaries are asked for only where they exist', () => {
+    const path = core.getPath(chat(['user', 'q']));
+    const config = (model, thinking) => (core.buildRequest(path, opts({ model, thinking, thoughts: true })).generationConfig || {}).thinkingConfig;
+    assert.deepEqual(config('gemini-3.8-flash', ''), { includeThoughts: true });
+    assert.deepEqual(config('gemini-2.5-flash', 'fastest'), { thinkingBudget: 0 });
+    assert.equal(config('gemma-4-31b-it', ''), undefined);
+});
+
+test('tools follow the chat and the model, with search fallbacks in order', () => {
+    const plan = (chatTools, o) => core.toolAttempts({ chat: chatTools, model: 'gemini-3.8-flash', urls: [], helpers: [], outside: true, ...o });
+    assert.deepEqual(plan({}), [{ tools: [] }]);
+    assert.deepEqual(plan({ googleMaps: true, runCode: true }), [{ tools: ['google_maps', 'code_execution'] }]);
+    assert.deepEqual(plan({ googleMaps: true, runCode: true }, { model: 'gemma-4-31b-it' }), [{ tools: [] }]);
+    assert.ok(!plan({ webSearch: true }, { outside: false, urls: ['https://a.nl'] }).some((a) => a.outside));
+    const all = plan({ webSearch: true, runCode: true }, { helpers: ['gemini-2.5-flash'], urls: ['https://a.nl'] });
+    assert.deepEqual(all, [
+        { search: true, tools: ['google_search', 'url_context', 'code_execution'] }, { helper: 'gemini-2.5-flash', tools: ['code_execution'] },
+        { outside: true, tools: ['code_execution'] }, { linksOnly: true, tools: ['url_context', 'code_execution'] }]);
+    assert.equal(plan({ webSearch: true }, { model: 'gemini-2.5-flash', helpers: ['gemini-2.5-flash'], outside: false }).length, 1);
+});
+
+test('a location is only sent to Google Maps', () => {
+    const path = core.getPath(chat(['user', 'q']));
+    const location = { latitude: 52.09, longitude: 5.12 };
+    assert.deepEqual(core.buildRequest(path, opts({ tools: ['google_maps'], location })).toolConfig, { retrievalConfig: { latLng: location } });
+    assert.equal(core.buildRequest(path, opts({ tools: ['google_search'], location })).toolConfig, undefined);
+});
+
+test('device details', () => {
+    const date = new Date(2026, 11, 26, 9, 5);
+    const text = core.localContext({ date, timeZone: 'Europe/Amsterdam', device: { system: 'Windows', browser: 'Edge' }, language: 'nl-NL' });
+    assert.match(text, /^Date: Saturday,? 26 December 2026 \(week 52\)\nTime: 09:05\nTime zone: Europe\/Amsterdam \(UTC[+-]\d\d:\d\d\)\nOperating system: Windows\nBrowser: Edge\nLanguage and region: nl-NL$/);
+    assert.match(core.localContext({ date: new Date(2027, 0, 1), timeZone: 'UTC' }), /week 53/);
+    assert.deepEqual(core.deviceName('Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/140.0 Safari/537.36 Edg/140.0', 0), { system: 'Windows', browser: 'Edge' });
+    assert.deepEqual(core.deviceName('Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Safari/605.1.15', 5), { system: 'iPadOS', browser: 'Safari' });
+});
+
+test('code runs, charts and places are read, and survive saving', () => {
+    const e = core.readEvent({ candidates: [{ content: { parts: [{ text: 'plan', thought: true }, { text: 'Sum:' }, { executableCode: { code: 'print("```")\n' } }, { codeExecutionResult: { output: '```\n' } },
+        { inlineData: { mimeType: 'image/png', data: 'QUJD' } }] }, groundingMetadata: { groundingChunks: [{ maps: { uri: 'https://maps.google.com/?cid=1', title: 'Cafe' } }] } }] });
+    assert.equal(e.thoughts, 'plan');
+    assert.equal(e.text, 'Sum:\n\n````python\nprint("```")\n````\n\n\n\n````output\n```\n````\n\n');
+    assert.equal(e.sources[0].title, 'Cafe');
+    const s = chat(['user', 'q'], ['model', e.text, { thoughts: e.thoughts, attachments: e.images, sources: [] }], ['user', 'next']);
+    s.runCode = true;
+    const kept = core.normalizeSession(JSON.parse(JSON.stringify(s)), impact);
+    assert.equal(kept.runCode, true);
+    assert.equal(core.getPath(kept)[2].thoughts, 'plan');
+    assert.equal(core.getPath(kept)[2].attachments[0].data, 'QUJD');
+    assert.ok(!JSON.stringify(core.buildRequest(core.getPath(kept), opts()).contents).includes('QUJD'));
 });
 
 test('model list keeps chat models and replaces retired ones', () => {
