@@ -78,6 +78,8 @@
 
     /* ---------- Sources ---------- */
 
+    const isPlace = (source) => /^https?:\/\/(maps\.google\.|www\.google\.[a-z.]+\/maps)/.test(source.uri);
+
     function host(source) {
         let name = '';
         try { name = new URL(source.uri).hostname.replace(/^www\./, ''); } catch (e) { /* keep empty */ }
@@ -132,7 +134,7 @@
                 a.href = s.uri;
                 const name = host(s);
                 a.append(favicon(s), el('span', 'source-title', s.title || name));
-                if (s.title && s.title !== name) a.append(el('span', 'source-host', name));
+                if (s.title && s.title !== name) a.append(el('span', 'source-host', isPlace(s) ? 'Google Maps' : name));
                 const li = el('li');
                 li.append(a);
                 items.append(li);

@@ -8,6 +8,14 @@ Gizmo AI is a chat interface with a native, Apple-like look. It runs entirely in
 
 ---
 
+## What's new in v3.2
+
+*   **Tools in the prompt bar:** turn on Search, Maps or Code for each chat. Code lets Gemini run Python for calculations and charts. Only tools the model has are shown.
+*   **Thinking and temperature in the prompt bar:** next to the model name, with the levels that model really has. Gemini 3.6 and newer set their own temperature, so there it is left out.
+*   **Thoughts:** see what a model is working on while you wait, and read a summary of its thinking afterwards.
+*   **Web search on free keys:** when the chosen model may not search, Gemini 2.5 Flash or Flash-Lite looks things up for it, if your key has them. The public proxies stopped working and are replaced by an optional search through tavily.com.
+*   **Local details:** the model knows the date, week, time and time zone, your system, browser and language, and your location if you allow it.
+
 ## What's new in v3.1
 
 A rebuilt interface:
@@ -21,11 +29,11 @@ A rebuilt interface:
 ## What's new in v3.0
 
 *   **Always current models:** the model menu is loaded from Google with your key. When Google retires a model, your chat moves to one that works.
-*   **Private web search:** search and link reading use Google's own tools, and only when Search is on. v2 sent some messages through public proxies automatically. That is now an option in Settings, off by default.
+*   **Private web search:** search and link reading use Google's own tools, and only when Search is on. v2 sent some messages through public proxies automatically. That is no longer done.
 *   **Room for your chats:** chats are stored in IndexedDB instead of the roughly 5 MB of localStorage. Your v2 chats are moved over the first time you open v3.
 *   **Search, export and import** your chats.
 *   **Code blocks** with syntax highlighting and a copy button.
-*   **Settings window** with custom instructions, thinking level and temperature.
+*   **Settings window** with custom instructions.
 *   **Several files per message**, and PDFs that Gemini reads in full, scans and figures included.
 *   **Installable app** that opens offline. Chatting still needs a connection.
 *   **Stop button**, better keyboard and phone support, and no more lost attachments when a request fails.
@@ -41,7 +49,7 @@ A rebuilt interface:
 *   Inputs are marked so that password managers leave them alone.
 
 ### 🧠 Conversations
-*   Each chat remembers its own model and web search setting.
+*   Each chat remembers its own model and tools. Thinking and temperature apply to all chats.
 *   Replies stream in as they are written.
 *   Choose how much of the chat is sent along: the last 4, 10 or 20 messages, or everything.
 
@@ -63,14 +71,15 @@ A rebuilt interface:
 
 To install Gizmo as an app, open the live demo and choose *Install* (Chrome, Edge) or *Add to Home Screen / Dock* (Safari).
 
-**Web search and free keys:** Google decides which keys and models may use Google Search, and newer Gemini models may need a paid key for it. If a search is refused, Gizmo says so.
+**Web search and free keys:** Google decides which keys and models may use Google Search, and newer Gemini models may need a paid key for it. Gemini 2.5 Flash and Flash-Lite can search with a free key, so Gizmo uses those when your model is refused. If that fails too, it can search through tavily.com when you allow it in **Settings**. Google Maps usually needs a paid key.
 
 ---
 
 ## Privacy & Security
 
-*   **Straight to Google:** your messages and API key go from your browser to Google, with no server in between. The one exception is the *public proxies* setting. If you turn it on, a search that Google refuses is retried through allorigins.win or corsproxy.io, which can then see your search text and the links in your message. They never get your API key.
-*   **Stored on your device:** chats, settings and your API key stay in your browser. Exports never contain the key.
+*   **Straight to Google:** your messages and API key go from your browser to Google, with no server in between. The one exception is *Search outside Google if needed*. If you turn it on, a search that Google refuses goes to tavily.com, which can then see your message and the links in it. It never gets your Google API key.
+*   **Stored on your device:** chats, settings and your keys stay in your browser. Exports never contain a key.
+*   **Your device:** Google gets the date and time with each message, plus your system, browser and language unless you turn that off. Your location is only shared if you turn it on.
 *   **No outside requests to start:** all libraries are bundled. Website icons next to search sources come from Google.
 *   **Safe rendering:** HTML in replies is shown as text, output is sanitized, and a Content Security Policy limits what the page can load.
 *   **Free keys:** if you use a free API key, Google may use your data to train its models. With a paid key it does not.
@@ -87,7 +96,7 @@ Plain HTML, CSS and JavaScript, without a build step.
 | `js/store.js` | Saving chats and settings |
 | `js/render.js` | Markdown, math, code and sources |
 | `js/files.js` | Reading attachments |
-| `js/api.js` | Requests to Google and the optional proxies |
+| `js/api.js` | Requests to Google and the optional search outside it |
 | `js/app.js` | The interface |
 | `js/theme.js` | Sets the theme before the page is drawn |
 | `sw.js` | Offline support |
