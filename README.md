@@ -2,66 +2,89 @@
 
 **A local, free, and multimodal web client for Google's Gemini models.**
 
-Gizmo AI is a high-performance, zero-dependency chat interface designed with a native Apple-esque aesthetic. It runs entirely in your browser, connecting directly to the Google Gemini API. With its floating input design and high-density menus, Gizmo offers a top-tier user experience without the need for a backend or data harvesting.
+Gizmo AI is a chat interface with a native, Apple-like look. It runs entirely in your browser and connects directly to the Google Gemini API. There is no backend, no account, no tracking and nothing to build.
 
 🔗 **Live Demo:** https://yuri2967.github.io/Gizmo-AI/
 
 ---
 
-## Features
+## What's new in v3
 
-### 🖥️ Native-Level UI/UX
-*   **Floating Input Bar:** A modern, isolated input container that allows long-form text to overflow neatly.
-*   **Glassmorphic Design:** Premium `backdrop-filter` effects with unified 85% transparency and 20px blur across all menus, popups, and dropdowns.
-*   **Snappy Controls:** Custom-built dropdowns and menus optimized with `pointer-events` for instant, lag-free responsiveness.
-*   **Inline Editing & Management:** Edit your sent messages or rename your chats directly on the screen without annoying browser prompts.
-*   **Completely Password-Manager Safe:** Unique architecture completely hides the text inputs from aggressive password extensions (like Apple Keychain or 1Password), ensuring they never block your view.
-
-### 🧠 Intelligent Conversational State
-*   **Per-Chat Model Memory:** Choose different models (Gemini 3.1 Flash Lite, Gemma 3, etc.) for different threads—Gizmo remembers your preference per conversation.
-*   **Real-Time Streaming:** Responses stream in chunk-by-chunk using Server-Sent Events (SSE) for a fluid reading experience.
-*   **Sliding Window Memory:** Optimized token management that keeps context relevant while staying within API limits.
-
-### 🔬 Advanced Rendering & Tools
-*   **Flawless LaTeX Math:** Integrated `KaTeX` support effortlessly handles complex chemical formulas ($CO_2$) and mathematical equations ($\sqrt{x}$), complete with a fail-safe fallback to prevent ugly rendering errors.
-*   **Smart Copy & Audio:** The "Copy" and "Listen" tools automatically strip out invisible code and raw markdown formatting, giving you perfect plain text output.
-*   **Multimodal Support:** Upload, drag-and-drop, or paste (`Ctrl+V`) images, PDFs, and code files directly into the chat.
-*   **Anti-Bricking Logic:** Gizmo detects file generation errors and automatically strips problematic attachments from history to keep your chat flowing.
-
-### 🌱 Environmental Awareness
-*   **Impact Tracking:** Live estimation of the power (Wh) and water (ml) used for your specific chat session, calculated using dynamic heuristics based on the size of the AI model selected.
-*   **Relatable Context:** Click the info icon (ⓘ) to see your usage translated into real-world metrics, like "% of a smartphone charge" or "bottles of water."
+*   **Always current models:** the model menu is loaded from Google with your key. When Google retires a model, your chat moves to one that works.
+*   **Private web search:** search and link reading use Google's own tools, and only when the globe is on. v2 sent some messages through public proxies automatically. That is now an option in Settings, off by default.
+*   **Room for your chats:** chats are stored in IndexedDB instead of the roughly 5 MB of localStorage. Your v2 chats are moved over the first time you open v3.
+*   **Search, export and import** your chats.
+*   **Code blocks** with syntax highlighting and a copy button.
+*   **Settings window** with custom instructions, thinking level and temperature.
+*   **Several files per message**, and PDFs that Gemini reads in full, scans and figures included.
+*   **Installable app** that opens offline. Chatting still needs a connection.
+*   **Stop button**, better keyboard and phone support, and no more lost attachments when a request fails.
 
 ---
 
-## Tech Stack
+## Features
 
-*   **Core:** Vanilla HTML5, CSS3 (Flexbox/Grid), JavaScript (ES6+).
-*   **Markdown:** `marked.js` for high-speed text rendering.
-*   **Math:** `KaTeX` and `marked-katex-extension` for robust equation formatting.
-*   **Security:** `DOMPurify` for rigorous XSS protection.
-*   **API:** Direct REST/SSE integration with Google Generative Language API (V1Beta).
+### 🖥️ Interface
+*   Floating input bar, light and dark themes, resizable sidebar with chats grouped by date.
+*   Edit messages, regenerate replies, and switch between versions of a conversation.
+*   Inputs are marked so that password managers leave them alone.
+
+### 🧠 Conversations
+*   Each chat remembers its own model and web search setting.
+*   Replies stream in as they are written.
+*   Choose how much of the chat is sent along: the last 4, 10 or 20 messages, or everything.
+
+### 🔬 Rendering and tools
+*   Markdown, tables, highlighted code and LaTeX math ($CO_2$, $\sqrt{x}$).
+*   Copy or listen to any message as plain text.
+*   Attach, drop or paste images, PDFs, Word documents, text and code, up to 14 MB per message.
+
+### 🌱 Environmental awareness
+*   A rough estimate of the power and water used by each chat, with everyday comparisons. Click the ⓘ next to the token count.
 
 ---
 
 ## Getting Started
 
-Since Gizmo AI is a static web application, no installation or build tools are required.
+1.  Open the [live demo](https://yuri2967.github.io/Gizmo-AI/), or download this repository and open `index.html`.
+2.  Get a free or paid API key from **[Google AI Studio](https://aistudio.google.com/app/apikey)**.
+3.  Paste it into the welcome window. You can change it later under **+ → Settings**.
 
-### 1. Setup
-1.  **Clone/Download** this repository.
-2.  Open `index.html` in any modern browser (Chrome, Safari, Edge, Firefox).
+To install Gizmo as an app, open the live demo and choose *Install* (Chrome, Edge) or *Add to Home Screen / Dock* (Safari).
 
-### 2. Connect to Gemini
-1.  Obtain a free or paid API key from **[Google AI Studio](https://aistudio.google.com/app/apikey)**.
-2.  In Gizmo, click the **Plus (+)** button on the floating input bar.
-3.  Paste your key into the **API Key** field.
-4.  Gizmo saves this locally to your browser; it is **never** sent to any third-party server.
+**Web search and free keys:** Google decides which keys and models may use Google Search, and newer Gemini models may need a paid key for it. If a search is refused, Gizmo says so.
 
 ---
 
 ## Privacy & Security
 
-*   **Disclaimer:** If you use a free API key from google ai studio, they could use your anonymised data to train their models. If you use a paid API key your data will not be shared.
-*   **Client-Side Only:** There is no server between you and Google.
-*   **Local Storage:** Your chat history, model preferences, and API keys remain on your physical device.
+*   **Straight to Google:** your messages and API key go from your browser to Google, with no server in between. The one exception is the *public proxies* setting. If you turn it on, a search that Google refuses is retried through allorigins.win or corsproxy.io, which can then see your search text and the links in your message. They never get your API key.
+*   **Stored on your device:** chats, settings and your API key stay in your browser. Exports never contain the key.
+*   **No outside requests to start:** all libraries are bundled. Website icons next to search sources come from Google.
+*   **Safe rendering:** HTML in replies is shown as text, output is sanitized, and a Content Security Policy limits what the page can load.
+*   **Free keys:** if you use a free API key, Google may use your data to train its models. With a paid key it does not.
+
+---
+
+## Development
+
+Plain HTML, CSS and JavaScript, without a build step.
+
+| File | Purpose |
+| --- | --- |
+| `js/core.js` | Logic without a page: chat tree, v2 migration, requests, response parsing |
+| `js/store.js` | Saving chats and settings |
+| `js/render.js` | Markdown, math, code and sources |
+| `js/files.js` | Reading attachments |
+| `js/api.js` | Requests to Google and the optional proxies |
+| `js/app.js` | The interface |
+| `sw.js` | Offline support |
+| `vendor/` | Bundled libraries (marked, DOMPurify, KaTeX, highlight.js, pdf.js, mammoth) |
+
+Run the tests with Node 20 or newer:
+
+```bash
+node --test tests/core.test.js
+```
+
+Licensed under the [GNU AGPL v3](LICENSE).
