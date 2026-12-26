@@ -1,5 +1,5 @@
 /* Lets the installed app open offline. Raise VERSION whenever a file in vendor/ or icons/ changes. */
-const VERSION = '3.1.0';
+const VERSION = '3.1.1';
 const CACHE = `gizmo-${VERSION}`;
 const FONTS = ['AMS-Regular', 'Caligraphic-Bold', 'Caligraphic-Regular', 'Fraktur-Bold', 'Fraktur-Regular', 'Main-Bold', 'Main-BoldItalic',
     'Main-Italic', 'Main-Regular', 'Math-BoldItalic', 'Math-Italic', 'SansSerif-Bold', 'SansSerif-Italic', 'SansSerif-Regular',

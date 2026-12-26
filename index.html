@@ -158,12 +158,13 @@
                     <label for="set-thinking">Thinking</label>
                     <select id="set-thinking">
                         <option value="">Automatic</option>
+                        <option value="fastest">Fastest</option>
                         <option value="low">Low</option>
                         <option value="medium">Medium</option>
                         <option value="high">High</option>
                     </select>
                 </div>
-                <p class="hint">More thinking is slower but more thorough. Works with Gemini 2.5 and newer, though not every model has every level.</p>
+                <p class="hint">More thinking is slower but more thorough. Fastest thinks as little as the model allows. Works with Gemini 2.5, Gemma 4 and newer.</p>
                 <label class="setting">Set temperature myself<input type="checkbox" class="switch" id="set-temp-on" role="switch"></label>
                 <div class="inline" id="temp-row">
                     <input type="range" id="set-temp" min="0" max="2" step="0.1" aria-label="Temperature">

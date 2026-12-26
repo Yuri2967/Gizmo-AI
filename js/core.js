@@ -2,7 +2,7 @@
 (function (root) {
     'use strict';
 
-    const VERSION = '3.1.0';
+    const VERSION = '3.1.1';
     const DEFAULT_MODEL = 'gemini-3.5-flash-lite';
 
     // Only used until the live list has been fetched with the user's key.
@@ -241,7 +241,8 @@
         const gemma = /^gemma-(\d+)/.exec(id);
         return {
             family: id.startsWith('gemma') ? 'gemma' : 'gemini',
-            version: gemini ? parseFloat(gemini[1]) : gemma ? parseInt(gemma[1], 10) : 0,
+            // Gemini names without a number, such as gemini-helium, are newer than the numbered ones.
+            version: gemini ? parseFloat(gemini[1]) : gemma ? parseInt(gemma[1], 10) : id.startsWith('gemini') ? Infinity : 0,
             preview: /preview|exp/.test(id)
         };
     }
@@ -328,7 +329,23 @@
         return contents;
     }
 
-    const THINKING_BUDGETS = { low: 1024, medium: 8192, high: 24576 };
+    const THINKING_BUDGETS = { fastest: 0, low: 1024, medium: 8192, high: 24576 };
+    const HAS_MINIMAL = /^gemini-(helium|3-flash|3\.5-flash|3\.6-flash|3\.1-flash-lite)/;
+
+    // Each generation takes the thinking setting in its own way. Null leaves it to the model.
+    function thinkingConfig(model, thinking) {
+        if (!Object.hasOwn(THINKING_BUDGETS, thinking)) return null;
+        const { family, version } = parseModel(model);
+        const fastest = thinking === 'fastest';
+        if (family === 'gemma') { // Gemma 4 can only turn thinking on or off
+            if (version < 4) return null;
+            return { thinkingLevel: fastest || thinking === 'low' ? 'minimal' : 'high' };
+        }
+        if (version >= 3) return { thinkingLevel: !fastest ? thinking : HAS_MINIMAL.test(model) ? 'minimal' : 'low' };
+        if (version < 2.5) return null;
+        // 2.5 Pro cannot turn thinking off; 128 is its minimum.
+        return { thinkingBudget: fastest && /pro/.test(model) ? 128 : THINKING_BUDGETS[thinking] };
+    }
 
     function buildRequest(path, opts) {
         const { family, version } = parseModel(opts.model);
@@ -343,10 +360,8 @@
         }
         const config = {};
         if (typeof opts.temperature === 'number') config.temperature = opts.temperature;
-        if (family === 'gemini' && THINKING_BUDGETS[opts.thinking]) {
-            if (version >= 3) config.thinkingConfig = { thinkingLevel: opts.thinking };
-            else if (version >= 2.5) config.thinkingConfig = { thinkingBudget: THINKING_BUDGETS[opts.thinking] };
-        }
+        const thinking = thinkingConfig(opts.model, opts.thinking);
+        if (thinking) config.thinkingConfig = thinking;
         if (Object.keys(config).length) body.generationConfig = config;
         if (opts.tools && opts.tools.length) body.tools = opts.tools.map((t) => ({ [t]: {} }));
         return body;
