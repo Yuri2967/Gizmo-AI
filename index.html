@@ -2,16 +2,17 @@
 <html lang="en">
 <head>
     <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
     <!-- `file:` keeps the app working when index.html is opened straight from disk. -->
     <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' file:; style-src 'self' 'unsafe-inline' file:; font-src 'self' file:; img-src 'self' data: blob: file: https://www.google.com https://*.gstatic.com; connect-src 'self' https://generativelanguage.googleapis.com https://api.allorigins.win https://corsproxy.io https://*.corsproxy.io; worker-src 'self' blob: file:; manifest-src 'self'; base-uri 'self' about:; form-action 'none'">
-    <title>Gizmo AI</title>
+    <title>Gizmo</title>
     <meta name="description" content="A free, private chat client for Google's Gemini models that runs in your browser.">
-    <meta name="theme-color" content="#F2F2F7">
+    <meta name="theme-color" content="#FFFFFF">
 
     <link rel="icon" href="icons/icon.svg" type="image/svg+xml">
     <link rel="apple-touch-icon" href="icons/icon-192.png">
     <link rel="manifest" href="manifest.webmanifest">
+    <script src="js/theme.js"></script>
     <link rel="stylesheet" href="vendor/katex/katex.min.css">
     <link rel="stylesheet" href="style.css">
 
@@ -27,202 +28,193 @@
     <script defer src="js/app.js"></script>
 </head>
 <body>
+    <svg class="sprite" aria-hidden="true">
+        <symbol id="i-sidebar" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="3"/><path d="M9 4v16"/></symbol>
+        <symbol id="i-plus" viewBox="0 0 24 24"><path d="M5 12h14M12 5v14"/></symbol>
+        <symbol id="i-compose" viewBox="0 0 24 24"><path d="M12 3H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"/><path d="M18.375 2.625a1 1 0 0 1 3 3l-9.013 9.014a2 2 0 0 1-.853.505l-2.873.84a.5.5 0 0 1-.62-.62l.84-2.873a2 2 0 0 1 .506-.852z"/></symbol>
+        <symbol id="i-search" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="m20 20-4-4"/></symbol>
+        <symbol id="i-settings" viewBox="0 0 24 24"><path d="M4 7h9M19 7h1M4 17h1M11 17h9"/><circle cx="16" cy="7" r="3"/><circle cx="8" cy="17" r="3"/></symbol>
+        <symbol id="i-globe" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 3a13 13 0 0 0 0 18 13 13 0 0 0 0-18"/><path d="M3 12h18"/></symbol>
+        <symbol id="i-down" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></symbol>
+        <symbol id="i-left" viewBox="0 0 24 24"><path d="m15 18-6-6 6-6"/></symbol>
+        <symbol id="i-right" viewBox="0 0 24 24"><path d="m9 18 6-6-6-6"/></symbol>
+        <symbol id="i-arrow-up" viewBox="0 0 24 24"><path d="m6 11 6-6 6 6M12 19V5"/></symbol>
+        <symbol id="i-arrow-down" viewBox="0 0 24 24"><path d="M12 5v14M6 13l6 6 6-6"/></symbol>
+        <symbol id="i-stop" viewBox="0 0 24 24"><rect x="7" y="7" width="10" height="10" rx="2" fill="currentColor"/></symbol>
+        <symbol id="i-copy" viewBox="0 0 24 24"><rect x="8" y="8" width="13" height="13" rx="2"/><path d="M4 16a1 1 0 0 1-1-1V5a2 2 0 0 1 2-2h10a1 1 0 0 1 1 1"/></symbol>
+        <symbol id="i-check" viewBox="0 0 24 24"><path d="M20 6 9 17l-5-5"/></symbol>
+        <symbol id="i-listen" viewBox="0 0 24 24"><path d="M11 5 6 9H3v6h3l5 4z"/><path d="M15.5 8.500a5 5 0 0 1 0 7"/><path d="M18.500 5.500a9 9 0 0 1 0 13"/></symbol>
+        <symbol id="i-retry" viewBox="0 0 24 24"><path d="M20 12a8 8 0 1 1-8-8c2.200 0 4.300.900 5.900 2.400L20 8.500"/><path d="M20 3.500v5h-5"/></symbol>
+        <symbol id="i-edit" viewBox="0 0 24 24"><path d="M21.174 6.812a1 1 0 0 0-3.986-3.987L3.842 16.174a2 2 0 0 0-.5.83l-1.321 4.352a.5.5 0 0 0 .623.622l4.353-1.32a2 2 0 0 0 .83-.497z"/><path d="m15 5 4 4"/></symbol>
+        <symbol id="i-more" viewBox="0 0 24 24"><g fill="currentColor"><circle cx="6" cy="12" r="1"/><circle cx="12" cy="12" r="1"/><circle cx="18" cy="12" r="1"/></g></symbol>
+        <symbol id="i-download" viewBox="0 0 24 24"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><path d="m7 10 5 5 5-5M12 15V3"/></symbol>
+        <symbol id="i-trash" viewBox="0 0 24 24"><path d="M3 6h18M19 6v13a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6M8 6V4a1 1 0 0 1 1-1h6a1 1 0 0 1 1 1v2"/></symbol>
+        <symbol id="i-close" viewBox="0 0 24 24"><path d="M18 6 6 18M6 6l12 12"/></symbol>
+        <symbol id="i-leaf" viewBox="0 0 24 24"><path d="M11 20A7 7 0 0 1 9.800 6.100C15.500 5 17 4.480 19 2c1 2 2 4.180 2 8 0 5.500-4.780 10-10 10z"/><path d="M2 21c0-3 1.850-5.360 5.080-6C9.500 14.520 12 13 13 12"/></symbol>
+        <symbol id="i-file" viewBox="0 0 24 24"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5M9 13h6M9 17h6"/></symbol>
+    </svg>
+
     <aside id="sidebar" aria-label="Chats">
-        <div class="sidebar-controls">
-            <button type="button" id="toggle-sidebar-btn" title="Toggle sidebar" aria-label="Toggle sidebar">
-                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="2"/><line x1="9" y1="3" x2="9" y2="21"/></svg>
-            </button>
-            <button type="button" id="new-chat-btn" title="New chat" aria-label="New chat">
-                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
-                <span class="new-chat-text">New Chat</span>
-            </button>
-            <input type="search" id="chat-search" placeholder="Search chats" aria-label="Search chats" autocomplete="off" data-1p-ignore="true" data-lpignore="true">
+        <div class="sidebar-top">
+            <span class="wordmark">Gizmo</span>
+            <button type="button" class="icon-btn" id="hide-sidebar" aria-label="Hide sidebar" title="Hide sidebar"><svg class="icon" aria-hidden="true"><use href="#i-sidebar"/></svg></button>
         </div>
-        <nav id="history-list" aria-label="Chat history"></nav>
+        <button type="button" class="side-row" id="new-chat"><svg class="icon" aria-hidden="true"><use href="#i-compose"/></svg>New chat</button>
+        <label class="search-field"><svg class="icon" aria-hidden="true"><use href="#i-search"/></svg><input type="search" id="chat-search" placeholder="Search chats" aria-label="Search chats" autocomplete="off" data-1p-ignore="true" data-lpignore="true"></label>
+        <nav id="chat-list" aria-label="Chat history"></nav>
+        <button type="button" class="side-row" id="open-settings"><svg class="icon" aria-hidden="true"><use href="#i-settings"/></svg>Settings</button>
         <div id="sidebar-resizer"></div>
     </aside>
-    <div id="sidebar-overlay"></div>
+    <div id="scrim"></div>
 
-    <main id="main-content">
-        <header>
-            <button type="button" id="menu-btn" title="Open sidebar" aria-label="Open sidebar">
-                <svg width="24" height="24" viewBox="0 0 24 24" fill="currentColor"><path d="M3 18h18v-2H3v2zm0-5h18v-2H3v2zm0-7v2h18V6H3z"/></svg>
-            </button>
-            <h1>Gizmo</h1>
+    <main id="main">
+        <header class="topbar">
+            <button type="button" class="icon-btn when-closed" id="show-sidebar" aria-label="Show sidebar" title="Show sidebar"><svg class="icon" aria-hidden="true"><use href="#i-sidebar"/></svg></button>
+            <h1 id="chat-title"></h1>
+            <button type="button" id="open-impact" title="Tokens used, with an energy and water estimate" hidden><svg class="icon" aria-hidden="true"><use href="#i-leaf"/></svg><span><span id="token-count"></span><span class="token-word"> tokens</span></span></button>
+            <button type="button" class="icon-btn when-closed" id="new-chat-top" aria-label="New chat" title="New chat"><svg class="icon" aria-hidden="true"><use href="#i-compose"/></svg></button>
         </header>
 
-        <div id="chat-container">
-            <div id="welcome-screen">
-                <h2>Gizmo</h2>
-                <p>How can I help you today?</p>
-            </div>
+        <div id="scroller">
+            <p id="welcome">How can I help you today?</p>
             <div id="chat-log"></div>
         </div>
 
-        <div id="input-area">
-            <div class="input-content-wrapper">
-                <button type="button" id="scroll-btn" aria-label="Scroll to latest message" title="Scroll to latest message" hidden>
-                    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 5v14M6 13l6 6 6-6"/></svg>
-                </button>
-                <div class="floating-input-container">
-                    <div id="file-preview-container"></div>
-                    <textarea id="chat-query" placeholder="Message..." aria-label="Message" autocomplete="off" data-1p-ignore="true" data-lpignore="true" data-form-type="other" rows="1"></textarea>
-                    <div class="input-controls-row">
-                        <div class="popover-wrapper">
-                            <button type="button" id="plus-settings-btn" class="icon-btn" aria-label="Menu and attachments" aria-haspopup="true" aria-expanded="false" aria-controls="settings-menu">
-                                <svg width="22" height="22" viewBox="0 0 24 24" fill="currentColor"><path d="M11 13H5v-2h6V5h2v6h6v2h-6v6h-2v-6z"/></svg>
-                            </button>
-                            <div id="settings-menu" class="popover">
-                                <button type="button" class="settings-row" id="menu-add-files-btn">
-                                    <svg viewBox="0 0 24 24" fill="currentColor"><path d="M20 6h-8l-2-2H4c-1.11 0-1.99.89-1.99 2L2 18c0 1.11.89 2 2 2h16c1.11 0 2-.89 2-2V8c0-1.11-.89-2-2-2zm-1 8h-3v3h-2v-3h-3v-2h3V9h2v3h3v2z"/></svg>
-                                    <span>Add files</span>
-                                </button>
-                                <label class="settings-row">
-                                    <svg viewBox="0 0 24 24" fill="currentColor"><path d="M13 3a9 9 0 0 0-9 9H1l3.89 3.89.07.14L9 12H6c0-3.87 3.13-7 7-7s7 3.13 7 7-3.13 7-7 7c-1.93 0-3.68-.79-4.94-2.06l-1.42 1.42A8.954 8.954 0 0 0 13 21a9 9 0 0 0 0-18zm-1 5v5l4.28 2.54.72-1.21-3.5-2.08V8H12z"/></svg>
-                                    <span>Memory</span>
-                                    <select id="history-limit">
-                                        <option value="4">Last 4 messages</option>
-                                        <option value="10">Last 10 messages</option>
-                                        <option value="20">Last 20 messages</option>
-                                        <option value="0">Whole chat</option>
-                                    </select>
-                                </label>
-                                <button type="button" class="settings-row" id="toggle-theme-button">
-                                    <svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 3c-4.97 0-9 4.03-9 9s4.03 9 9 9c.83 0 1.64-.11 2.4-.31-.31-.81-.49-1.7-.49-2.69 0-2.76 2.24-5 5-5 .99 0 1.88.18 2.69.49.2-.76.31-1.57.31-2.4 0-4.97-4.03-9-9-9z"/></svg>
-                                    <span>Toggle theme</span>
-                                </button>
-                                <button type="button" class="settings-row" id="open-settings-btn">
-                                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 7h10M18 7h2M4 17h2M10 17h10"/><circle cx="16" cy="7" r="2"/><circle cx="8" cy="17" r="2"/></svg>
-                                    <span>Settings</span>
-                                </button>
-                            </div>
-                        </div>
-                        <div class="right-controls">
-                            <button type="button" id="web-search-toggle" class="icon-btn" aria-label="Web search" aria-pressed="false">
-                                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><line x1="2" y1="12" x2="22" y2="12"/><path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"/></svg>
-                            </button>
-                            <div class="popover-wrapper">
-                                <button type="button" id="model-btn" aria-haspopup="listbox" aria-expanded="false" aria-controls="model-menu">
-                                    <span id="model-name"></span>
-                                    <svg viewBox="0 0 24 24" width="16" height="16" fill="currentColor"><path d="M7 10l5 5 5-5z"/></svg>
-                                </button>
-                                <div id="model-menu" class="popover" role="listbox" aria-label="Model"></div>
-                            </div>
-                            <button type="button" id="send-btn" aria-label="Send message">
-                                <svg class="send-icon" width="20" height="20" viewBox="0 0 24 24" fill="currentColor"><path d="M4 12l1.41 1.41L11 7.83V20h2V7.83l5.58 5.59L20 12l-8-8-8 8z"/></svg>
-                                <svg class="stop-icon" width="20" height="20" viewBox="0 0 24 24" fill="currentColor"><rect x="7" y="7" width="10" height="10" rx="2"/></svg>
-                            </button>
-                        </div>
-                    </div>
-                </div>
-                <input type="file" id="file-input" hidden multiple>
-                <div id="token-display-area">
-                    <button type="button" id="stats-trigger" aria-label="View environmental impact">
-                        Tokens:&nbsp;<span id="total-tokens-value">0</span>
-                        <svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor"><path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm1 15h-2v-6h2v6zm0-8h-2V7h2v2z"/></svg>
-                    </button>
-                    <span>Gizmo can make mistakes. Check important info.</span>
+        <div class="composer-area">
+            <button type="button" id="to-bottom" aria-label="Scroll to latest message" title="Scroll to latest message" hidden><svg class="icon" aria-hidden="true"><use href="#i-arrow-down"/></svg></button>
+            <div class="composer" id="composer">
+                <div id="attachments" hidden></div>
+                <textarea id="message" rows="1" placeholder="Message Gizmo" aria-label="Message" autocomplete="off" data-1p-ignore="true" data-lpignore="true" data-form-type="other"></textarea>
+                <div class="composer-row">
+                    <button type="button" class="icon-btn" id="add-files" aria-label="Add files" title="Add files"><svg class="icon" aria-hidden="true"><use href="#i-plus"/></svg></button>
+                    <button type="button" id="web-search" aria-pressed="false" aria-label="Web search"><svg class="icon" aria-hidden="true"><use href="#i-globe"/></svg><span>Search</span></button>
+                    <button type="button" id="model" aria-haspopup="menu" aria-expanded="false"><span id="model-name"></span><svg class="icon" aria-hidden="true"><use href="#i-down"/></svg></button>
+                    <button type="button" id="send" aria-label="Send message"><svg class="icon" aria-hidden="true"><use href="#i-arrow-up"/></svg></button>
                 </div>
             </div>
+            <input type="file" id="file-input" multiple hidden>
+            <p class="disclaimer">Gizmo can make mistakes. Check important info.</p>
         </div>
     </main>
 
     <div id="drop-hint" hidden>Drop files to attach them</div>
     <div id="toasts" popover="manual" role="status" aria-live="polite"></div>
 
-    <dialog id="welcome-popup" class="glass-popup" aria-labelledby="welcome-title">
-        <h2 id="welcome-title">Welcome to Gizmo AI ✨</h2>
-        <p>To start chatting, you need a Google Gemini API key. A free one works.</p>
-        <ol>
-            <li>Get your key from <a href="https://aistudio.google.com/app/apikey" target="_blank" rel="noopener noreferrer">Google AI Studio</a>.</li>
-            <li>Paste it here. It is stored in this browser and only sent to Google.</li>
-        </ol>
-        <input type="text" id="welcome-key" autofocus class="text-input password-mask" placeholder="Your API key" aria-label="API key" autocomplete="off" autocapitalize="off" spellcheck="false" data-1p-ignore="true" data-lpignore="true">
-        <div class="popup-actions">
-            <button type="button" class="secondary-btn" data-close>Later</button>
-            <button type="button" class="primary-btn" id="welcome-save">Start chatting</button>
+    <dialog id="welcome-dialog" aria-labelledby="welcome-title">
+        <div class="dialog-body">
+            <h2 id="welcome-title">Welcome to Gizmo</h2>
+            <p>Gizmo talks to Google's Gemini models with your own API key. A free key works.</p>
+            <ol>
+                <li>Get a key from <a href="https://aistudio.google.com/app/apikey" target="_blank" rel="noopener noreferrer">Google AI Studio</a>.</li>
+                <li>Paste it below. It stays in this browser and is only sent to Google.</li>
+            </ol>
+            <input type="text" id="welcome-key" class="field masked" placeholder="API key" aria-label="API key" autofocus autocomplete="off" autocapitalize="off" spellcheck="false" data-1p-ignore="true" data-lpignore="true">
+        </div>
+        <div class="dialog-actions">
+            <button type="button" class="btn" data-close>Later</button>
+            <button type="button" class="btn primary" id="welcome-save">Start chatting</button>
         </div>
     </dialog>
 
-    <dialog id="settings-popup" class="glass-popup wide" aria-labelledby="settings-title">
-        <h2 id="settings-title">Settings</h2>
-        <div class="settings-body">
-            <div class="field">
-                <label for="set-key">API key</label>
-                <div class="field-row">
-                    <input type="text" id="set-key" class="text-input password-mask" placeholder="Your API key" autocomplete="off" autocapitalize="off" spellcheck="false" data-1p-ignore="true" data-lpignore="true">
-                    <button type="button" class="secondary-btn" id="check-key">Check</button>
+    <dialog id="settings-dialog" class="wide" aria-labelledby="settings-title">
+        <div class="dialog-head">
+            <h2 id="settings-title">Settings</h2>
+            <button type="button" class="icon-btn" data-close aria-label="Close settings"><svg class="icon" aria-hidden="true"><use href="#i-close"/></svg></button>
+        </div>
+        <div class="dialog-body">
+            <section>
+                <h3><label for="set-key">API key</label></h3>
+                <div class="inline">
+                    <input type="text" id="set-key" class="field masked" placeholder="API key" autocomplete="off" autocapitalize="off" spellcheck="false" data-1p-ignore="true" data-lpignore="true">
+                    <button type="button" class="btn" id="check-key">Check</button>
                 </div>
-                <small id="key-status">Stored in this browser and only sent to Google.</small>
-            </div>
-            <div class="field">
-                <label for="set-instructions">Custom instructions</label>
-                <textarea id="set-instructions" class="text-input" rows="6"></textarea>
-                <small>Sent with every message, in every chat. <button type="button" class="link-btn" id="reset-instructions">Reset to default</button></small>
-            </div>
-            <div class="field">
-                <label for="set-thinking">Thinking</label>
-                <select id="set-thinking">
-                    <option value="">Automatic</option>
-                    <option value="low">Low (faster)</option>
-                    <option value="medium">Medium</option>
-                    <option value="high">High (slower, more thorough)</option>
-                </select>
-                <small>Applies to Gemini 2.5 and newer. Some models do not offer every level.</small>
-            </div>
-            <div class="field">
-                <label class="check-row"><input type="checkbox" id="set-temp-on"> Set temperature myself</label>
-                <div class="field-row" id="temp-row">
+                <p class="hint" id="key-status" aria-live="polite"></p>
+            </section>
+            <section>
+                <fieldset class="setting">
+                    <legend>Theme</legend>
+                    <div class="segments">
+                        <label><input type="radio" name="theme" value=""><span>System</span></label>
+                        <label><input type="radio" name="theme" value="light"><span>Light</span></label>
+                        <label><input type="radio" name="theme" value="dark"><span>Dark</span></label>
+                    </div>
+                </fieldset>
+                <div class="setting">
+                    <label for="set-memory">Memory</label>
+                    <select id="set-memory">
+                        <option value="4">Last 4 messages</option>
+                        <option value="10">Last 10 messages</option>
+                        <option value="20">Last 20 messages</option>
+                        <option value="0">Whole chat</option>
+                    </select>
+                </div>
+                <p class="hint">How much of a chat is sent along with each message. More memory uses more tokens.</p>
+            </section>
+            <section>
+                <h3><label for="set-instructions">Custom instructions</label></h3>
+                <textarea id="set-instructions" class="field" rows="5"></textarea>
+                <p class="hint">Sent with every message, in every chat. <button type="button" class="link" id="reset-instructions">Reset to default</button></p>
+                <div class="setting">
+                    <label for="set-thinking">Thinking</label>
+                    <select id="set-thinking">
+                        <option value="">Automatic</option>
+                        <option value="low">Low</option>
+                        <option value="medium">Medium</option>
+                        <option value="high">High</option>
+                    </select>
+                </div>
+                <p class="hint">More thinking is slower but more thorough. Works with Gemini 2.5 and newer, though not every model has every level.</p>
+                <label class="setting">Set temperature myself<input type="checkbox" class="switch" id="set-temp-on" role="switch"></label>
+                <div class="inline" id="temp-row">
                     <input type="range" id="set-temp" min="0" max="2" step="0.1" aria-label="Temperature">
                     <output id="temp-value" for="set-temp"></output>
                 </div>
-                <small>Lower is more predictable, higher is more varied. Leave this off for the model's own default.</small>
-            </div>
-            <div class="field">
-                <label class="check-row"><input type="checkbox" id="set-proxy"> Use public proxies if Google Search is unavailable</label>
-                <small>Google Search may need a paid key. With this on, a refused search is retried through allorigins.win or corsproxy.io, which can then see your search text and the links in your message.</small>
-            </div>
-            <div class="field">
-                <span class="field-title">Your chats</span>
-                <div class="field-row wrap">
-                    <button type="button" class="secondary-btn" id="export-all">Export all</button>
-                    <button type="button" class="secondary-btn" id="import-btn">Import</button>
-                    <button type="button" class="secondary-btn danger" id="delete-all">Delete all</button>
+                <p class="hint">Lower is more predictable, higher is more varied. When off, the model uses its own default.</p>
+            </section>
+            <section>
+                <label class="setting">Use public proxies if Google Search is refused<input type="checkbox" class="switch" id="set-proxy" role="switch"></label>
+                <p class="hint">Google Search may need a paid key. With this on, a refused search is retried through allorigins.win or corsproxy.io, which can then see your search text and the links in your message.</p>
+            </section>
+            <section>
+                <h3>Your chats</h3>
+                <div class="inline wrap">
+                    <button type="button" class="btn" id="export-all">Export all</button>
+                    <button type="button" class="btn" id="import-chats">Import</button>
+                    <button type="button" class="btn danger" id="delete-all">Delete all</button>
                 </div>
-                <small>Exports include attachments, but never your API key.</small>
+                <p class="hint">Exports include attachments, but never your API key.</p>
                 <input type="file" id="import-input" accept=".json,application/json" hidden>
-            </div>
-            <small id="version-line"></small>
-        </div>
-        <div class="popup-actions">
-            <button type="button" class="primary-btn" data-close>Done</button>
+            </section>
+            <p class="hint" id="version"></p>
         </div>
     </dialog>
 
-    <dialog id="stats-popup" class="glass-popup" aria-labelledby="stats-title">
-        <h2 id="stats-title">Environmental Impact 🌱</h2>
-        <p>A rough estimate for this chat, based on its token count and the size of the models used:</p>
-        <ul class="stats-list">
-            <li><strong>⚡ <span id="popup-power-val"></span></strong><div class="stats-desc">Equal to <span id="stats-ref-power"></span>.</div></li>
-            <li><strong>💧 <span id="popup-water-val"></span></strong><div class="stats-desc">Equal to <span id="stats-ref-water"></span>.</div></li>
-        </ul>
-        <div class="popup-actions"><button type="button" class="primary-btn" data-close>Close</button></div>
+    <dialog id="impact-dialog" aria-labelledby="impact-title">
+        <div class="dialog-body">
+            <h2 id="impact-title">Environmental impact</h2>
+            <dl class="impact">
+                <div><dt>Power</dt><dd><strong id="power-value"></strong><span id="power-ref"></span></dd></div>
+                <div><dt>Water</dt><dd><strong id="water-value"></strong><span id="water-ref"></span></dd></div>
+            </dl>
+            <p class="hint">A rough estimate for this chat, based on its token count and the size of the models used.</p>
+        </div>
+        <div class="dialog-actions"><button type="button" class="btn primary" data-close>Done</button></div>
     </dialog>
 
-    <dialog id="confirm-popup" class="glass-popup" aria-labelledby="confirm-title" aria-describedby="confirm-message">
-        <h2 id="confirm-title"></h2>
-        <p id="confirm-message"></p>
-        <div class="popup-actions">
-            <button type="button" class="secondary-btn" data-close>Cancel</button>
-            <button type="button" class="primary-btn" id="confirm-yes-btn"></button>
+    <dialog id="confirm-dialog" aria-labelledby="confirm-title" aria-describedby="confirm-message">
+        <div class="dialog-body">
+            <h2 id="confirm-title"></h2>
+            <p id="confirm-message"></p>
+        </div>
+        <div class="dialog-actions">
+            <button type="button" class="btn" data-close>Cancel</button>
+            <button type="button" class="btn primary" id="confirm-yes"></button>
         </div>
     </dialog>
 
-    <dialog id="image-modal" aria-label="Image">
-        <button type="button" id="close-modal" data-close aria-label="Close image">
-            <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="white" stroke-width="2.5" stroke-linecap="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
-        </button>
-        <img id="enlarged-image" alt="Enlarged attachment">
+    <dialog id="image-dialog" aria-label="Image">
+        <button type="button" class="icon-btn" data-close aria-label="Close image"><svg class="icon" aria-hidden="true"><use href="#i-close"/></svg></button>
+        <img id="large-image" alt="">
     </dialog>
 
     <noscript>Gizmo needs JavaScript to run.</noscript>

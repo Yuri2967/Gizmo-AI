@@ -2,7 +2,7 @@
 (function (root) {
     'use strict';
 
-    const VERSION = '3.0.0';
+    const VERSION = '3.1.0';
     const DEFAULT_MODEL = 'gemini-3.5-flash-lite';
 
     // Only used until the live list has been fetched with the user's key.
@@ -82,7 +82,7 @@
         const first = getPath(session).slice(1).find((n) => n.role === 'user');
         if (!first) return 'New Chat';
         const text = nodeText(first).replace(/\s+/g, ' ').trim();
-        if (text) return text.length > 40 ? text.slice(0, 40).trimEnd() + '…' : text;
+        if (text) return text.length > 80 ? text.slice(0, 80).trimEnd() + '…' : text;
         return (first.attachments && first.attachments[0] && first.attachments[0].name) || 'New Chat';
     }
 

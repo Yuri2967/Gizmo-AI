@@ -1,12 +1,12 @@
 /* Lets the installed app open offline. Raise VERSION whenever a file in vendor/ or icons/ changes. */
-const VERSION = '3.0.0';
+const VERSION = '3.1.0';
 const CACHE = `gizmo-${VERSION}`;
 const FONTS = ['AMS-Regular', 'Caligraphic-Bold', 'Caligraphic-Regular', 'Fraktur-Bold', 'Fraktur-Regular', 'Main-Bold', 'Main-BoldItalic',
     'Main-Italic', 'Main-Regular', 'Math-BoldItalic', 'Math-Italic', 'SansSerif-Bold', 'SansSerif-Italic', 'SansSerif-Regular',
     'Script-Regular', 'Size1-Regular', 'Size2-Regular', 'Size3-Regular', 'Size4-Regular', 'Typewriter-Regular'];
 const FILES = [
     './', 'style.css', 'manifest.webmanifest',
-    'js/core.js', 'js/store.js', 'js/render.js', 'js/files.js', 'js/api.js', 'js/app.js',
+    'js/theme.js', 'js/core.js', 'js/store.js', 'js/render.js', 'js/files.js', 'js/api.js', 'js/app.js',
     'vendor/marked.min.js', 'vendor/purify.min.js', 'vendor/highlight.min.js', 'vendor/pdf.min.js', 'vendor/pdf.worker.min.js',
     'vendor/mammoth.min.js', 'vendor/katex/katex.min.js', 'vendor/katex/katex.min.css',
     ...FONTS.map((f) => `vendor/katex/fonts/KaTeX_${f}.woff2`),
