@@ -2,7 +2,7 @@
 (function (root) {
     'use strict';
 
-    const VERSION = '3.2.0';
+    const VERSION = '3.3.0';
     const DEFAULT_MODEL = 'gemini-3.5-flash-lite';
 
     // Only used until the live list has been fetched with the user's key.
@@ -41,7 +41,7 @@
         return {
             id: newId('chat'), nodes: { [rootNode.id]: rootNode }, currentLeafId: rootNode.id,
             title: 'New Chat', manualTitle: null, model, webSearch: false, googleMaps: false, runCode: false,
-            tokens: 0, weightedTokens: 0, timestamp: Date.now()
+            tokens: 0, energy: 0, timestamp: Date.now()
         };
     }
 
@@ -138,7 +138,7 @@
 
     /* Rebuilds a stored chat from scratch, so damaged, v1, v2 and hand-edited data all end up valid.
        Returns null when nothing usable is left. */
-    function normalizeSession(raw, impactOf) {
+    function normalizeSession(raw) {
         if (!isObject(raw)) return null;
         const model = str(raw.model) || DEFAULT_MODEL;
         const session = createSession(model);
@@ -147,7 +147,6 @@
         session.manualTitle = str(raw.manualTitle) || null;
         TOOLS.forEach((tool) => { session[tool] = raw[tool] === true; });
         session.tokens = Number.isFinite(raw.tokens) ? raw.tokens : 0;
-        session.weightedTokens = Number.isFinite(raw.weightedTokens) ? raw.weightedTokens : session.tokens * impactOf(model);
         if (Number.isFinite(raw.timestamp)) session.timestamp = raw.timestamp;
 
         let rawNodes = isObject(raw.nodes) ? raw.nodes : {};
@@ -225,18 +224,19 @@
 
         const mappedLeaf = idMap.get(leaf);
         session.currentLeafId = mappedLeaf && session.nodes[mappedLeaf] ? mappedLeaf : latestLeaf(session, rootId);
+        session.energy = Number.isFinite(raw.energy) ? raw.energy : estimateEnergy(session);
         session.title = sessionTitle(session);
         return isEmptySession(session) ? null : session;
     }
 
     // Accepts a v3 backup or the raw `gizmo_sessions` object from v2.
-    function parseBackup(text, impactOf) {
+    function parseBackup(text) {
         const data = JSON.parse(text);
         if (!isObject(data)) return [];
         const list = Array.isArray(data.sessions) ? data.sessions : Object.values(data);
         return list
             .filter((s) => isObject(s) && (isObject(s.nodes) || Array.isArray(s.history)))
-            .map((s) => normalizeSession(s, impactOf)).filter(Boolean);
+            .map((s) => normalizeSession(s)).filter(Boolean);
     }
 
     /* ---------- Models ---------- */
@@ -287,13 +287,42 @@
         return pick ? pick.id : DEFAULT_MODEL;
     }
 
-    // Rough size factor for the energy estimate. Google does not publish per-model figures for most models.
-    function impactMultiplier(id) {
-        const gemma = /^gemma-.*?(\d+)b/.exec(id);
-        if (gemma) return Math.max(0.08, parseInt(gemma[1], 10) * 0.08);
-        if (/flash-lite/.test(id)) return 0.5;
-        if (/flash/.test(id)) return 1;
-        return 3;
+    /* ---------- Energy and water estimate ---------- */
+
+    /* Google's median Gemini prompt took 0.24 Wh and 0.26 ml in May 2025 (its only published figures). That fits a Flash model at
+       about 0.5 Wh per 1000 output tokens. An input token takes roughly a tenth of an output token. */
+    const WH_PER_OUTPUT_TOKEN = 0.0005;
+    const INPUT_SHARE = 0.1;
+    const ML_PER_WH = 0.26 / 0.24;
+
+    // Energy per token compared with a Flash model. Google does not publish this, so Gemini sizes follow from their prices.
+    function modelSize(id) {
+        // Gemma sizes are public. Of a mixture model such as 26B A4B, only the active part (4B) does the work.
+        const gemma = /^gemma-.*?-(?:\d+b-a)?(\d+)b/.exec(id);
+        if (gemma) return Math.max(0.1, parseInt(gemma[1], 10) * 0.01);
+        const sizes = [[/flash-lite/, 0.6], [/flash/, 1], [/helium|hydrogen/, 2], [/neon/, 4], [/carbon|argon/, 5]];
+        const known = sizes.find(([pattern]) => pattern.test(id));
+        return known ? known[1] : 3; // Pro, and names that are not known yet
+    }
+
+    const energyFor = (model, input, output) => (output + input * INPUT_SHARE) * modelSize(model) * WH_PER_OUTPUT_TOKEN;
+
+    function usageEnergy(model, usage) {
+        const output = (usage.candidatesTokenCount || 0) + (usage.thoughtsTokenCount || 0);
+        return energyFor(model, Math.max(0, usageTotal(usage) - output), output);
+    }
+
+    // For chats from before 3.3, which only kept a total: replies are about 4 characters per token, the rest was input.
+    function estimateEnergy(session) {
+        let left = session.tokens;
+        let energy = 0;
+        Object.values(session.nodes).forEach((n) => {
+            if (n.role !== 'model' || n.isError) return;
+            const output = Math.min(left, Math.round(nodeText(n).length / 4));
+            left -= output;
+            energy += energyFor(n.model || session.model, 0, output);
+        });
+        return energy + energyFor(session.model, left, 0);
     }
 
     /* ---------- Requests ---------- */
@@ -574,7 +603,7 @@
     const api = {
         VERSION, DEFAULT_MODEL, FALLBACK_MODELS, DEFAULT_INSTRUCTIONS, MAX_ATTACHMENT_BYTES,
         createNode, createSession, addChild, getPath, latestLeaf, nodeText, sessionTitle, isEmptySession,
-        normalizeSession, parseBackup, parseModel, prettyName, chatModels, resolveModel, impactMultiplier,
+        normalizeSession, parseBackup, parseModel, prettyName, chatModels, resolveModel, modelSize, usageEnergy, estimateEnergy, ML_PER_WH,
         TOOLS, thinkingLevels, thinkingFor, hasTemperature, toolSupport, deviceName, localContext,
         SEARCH_INSTRUCTIONS, buildContents, buildRequest, extractUrls, toolAttempts, searchHelpers, webContext, createSseParser, readEvent, usageTotal,
         sessionToMarkdown, matchesSearch, dateGroup, formatUnit

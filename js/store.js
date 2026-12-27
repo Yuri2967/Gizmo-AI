@@ -56,7 +56,7 @@
                 channel.onmessage = (e) => onExternalChange(e.data);
             }
             if (!localStorage.getItem(MIGRATED_KEY)) {
-                const chats = Object.values(readLegacy()).map((s) => core.normalizeSession(s, core.impactMultiplier)).filter(Boolean);
+                const chats = Object.values(readLegacy()).map((s) => core.normalizeSession(s)).filter(Boolean);
                 if (chats.length) await write((os) => chats.forEach((s) => os.put(s)));
                 localStorage.setItem(MIGRATED_KEY, '1');
             }

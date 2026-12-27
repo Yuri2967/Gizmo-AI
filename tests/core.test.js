@@ -3,7 +3,6 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const core = require('../js/core.js');
 
-const impact = core.impactMultiplier;
 const opts = (extra) => ({ model: 'gemini-3.5-flash-lite', limit: 0, local: 'Date: today', tools: [], ...extra });
 
 function chat(...turns) {
@@ -24,41 +23,41 @@ const v2Chat = () => ({
 });
 
 test('v2 chats keep their messages, versions, documents and estimate', () => {
-    const s = core.normalizeSession(v2Chat(), impact);
+    const s = core.normalizeSession(v2Chat());
     assert.equal(s.id, '1770000000000');
     const path = core.getPath(s).slice(1);
     assert.deepEqual(path.map(core.nodeText), ['Hi', 'Two']);
     assert.deepEqual(path[0].children, ['msg_3', 'msg_4']);
     assert.deepEqual(path[0].attachments, [{ name: 'a.pdf', mimeType: 'text/plain', kind: 'text', text: 'line' }]);
     assert.deepEqual(path[1].sources, [{ uri: 'https://a.nl', title: 'A' }]);
-    assert.equal(s.weightedTokens, 100 * impact('gemma-3-27b-it'));
+    assert.ok(s.energy > 0);
 });
 
 test('v1 flat history is converted', () => {
     const s = core.normalizeSession({ id: 'x', history: [
-        { role: 'user', parts: [{ text: 'system' }] }, { role: 'user', parts: [{ text: 'q' }] }, { role: 'model', parts: [{ text: 'a' }] }] }, impact);
+        { role: 'user', parts: [{ text: 'system' }] }, { role: 'user', parts: [{ text: 'q' }] }, { role: 'model', parts: [{ text: 'a' }] }] });
     assert.deepEqual(core.getPath(s).slice(1).map(core.nodeText), ['q', 'a']);
 });
 
 test('normalizing twice changes nothing', () => {
-    const once = core.normalizeSession(v2Chat(), impact);
-    const twice = core.normalizeSession(JSON.parse(JSON.stringify(once)), impact);
+    const once = core.normalizeSession(v2Chat());
+    const twice = core.normalizeSession(JSON.parse(JSON.stringify(once)));
     assert.deepEqual(core.getPath(twice).slice(1).map(({ parentId, ...n }) => n), core.getPath(once).slice(1).map(({ parentId, ...n }) => n));
-    assert.equal(twice.weightedTokens, once.weightedTokens);
+    assert.equal(twice.energy, once.energy);
 });
 
 test('damaged chats do not hang or crash', () => {
-    assert.equal(core.normalizeSession(null, impact), null);
-    assert.equal(core.normalizeSession({ nodes: 'x' }, impact), null);
+    assert.equal(core.normalizeSession(null), null);
+    assert.equal(core.normalizeSession({ nodes: 'x' }), null);
     const loop = { id: 'l', currentLeafId: 'a', nodes: { a: { role: 'user', parts: [{ text: 'a' }], parentId: 'b', children: ['b'] }, b: { role: 'model', parts: [{ text: 'b' }], parentId: 'a', children: ['a'] } } };
-    assert.equal(core.normalizeSession(loop, impact), null);
+    assert.equal(core.normalizeSession(loop), null);
 });
 
 test('backups round-trip, and raw v2 storage is accepted', () => {
     const s = chat(['user', 'q'], ['model', 'a', { model: 'm' }]);
-    assert.equal(core.parseBackup(JSON.stringify({ app: 'gizmo-ai', sessions: [s] }), impact)[0].id, s.id);
-    assert.equal(core.parseBackup(JSON.stringify({ 1: v2Chat() }), impact).length, 1);
-    assert.throws(() => core.parseBackup('nope', impact), SyntaxError);
+    assert.equal(core.parseBackup(JSON.stringify({ app: 'gizmo-ai', sessions: [s] }))[0].id, s.id);
+    assert.equal(core.parseBackup(JSON.stringify({ 1: v2Chat() })).length, 1);
+    assert.throws(() => core.parseBackup('nope'), SyntaxError);
 });
 
 test('requests start with the user, skip errors and merge neighbours', () => {
@@ -164,7 +163,7 @@ test('code runs, charts and places are read, and survive saving', () => {
     assert.equal(e.sources[0].title, 'Cafe');
     const s = chat(['user', 'q'], ['model', e.text, { thoughts: e.thoughts, attachments: e.images, sources: [] }], ['user', 'next']);
     s.runCode = true;
-    const kept = core.normalizeSession(JSON.parse(JSON.stringify(s)), impact);
+    const kept = core.normalizeSession(JSON.parse(JSON.stringify(s)));
     assert.equal(kept.runCode, true);
     assert.equal(core.getPath(kept)[2].thoughts, 'plan');
     assert.equal(core.getPath(kept)[2].attachments[0].data, 'QUJD');
@@ -199,4 +198,17 @@ test('links, units and search', () => {
     const s = chat(['user', 'About Tulips']);
     assert.ok(core.matchesSearch(s, 'tulip'));
     assert.ok(!core.matchesSearch(s, 'rose'));
+});
+
+test('energy estimate follows model size and direction of tokens', () => {
+    const order = ['gemma-4-26b-a4b-it', 'gemma-4-31b-it', 'gemini-3.5-flash-lite', 'gemini-3.8-flash', 'gemini-helium', 'gemini-3.1-pro-preview', 'gemini-4-neon', 'gemini-4-carbon'].map(core.modelSize);
+    assert.deepEqual(order, [...order].sort((a, b) => a - b));
+    assert.equal(new Set(order).size, order.length);
+    assert.equal(core.modelSize('gemma-3-27b-it'), 0.27);
+    const typical = core.usageEnergy('gemini-3.8-flash', { promptTokenCount: 400, candidatesTokenCount: 300, thoughtsTokenCount: 140, totalTokenCount: 840 });
+    assert.ok(Math.abs(typical - 0.24) < 0.001); // Google's median prompt
+    assert.ok(core.usageEnergy('gemini-3.8-flash', { totalTokenCount: 1000 }) > 0);
+    const old = chat(['user', 'q'], ['model', 'a'.repeat(4000), { model: 'gemini-3.8-flash' }]);
+    Object.assign(old, { model: 'gemini-3.8-flash', tokens: 3000 });
+    assert.ok(Math.abs(core.estimateEnergy(old) - 0.6) < 1e-9);
 });
