@@ -8,6 +8,10 @@ Gizmo AI is a chat interface with a native, Apple-like look. It runs entirely in
 
 ---
 
+## What's new in v3.3
+
+*   **Better power and water estimate:** it knows the Gemini 4, Helium and Gemma 4 models, counts written tokens more heavily than read ones, and builds on the figures Google published. Older chats are recalculated.
+
 ## What's new in v3.2
 
 *   **Tools in the prompt bar:** turn on Search, Maps or Code for each chat. Code lets Gemini run Python for calculations and charts. Only tools the model has are shown.
@@ -59,7 +63,7 @@ A rebuilt interface:
 *   Attach, drop or paste images, PDFs, Word documents, text and code, up to 14 MB per message.
 
 ### 🌱 Environmental awareness
-*   A rough estimate of the power and water used by each chat, with everyday comparisons. Click the token count at the top of a chat.
+*   A rough estimate of the power and water used by each chat, with everyday comparisons. Click the token count at the top of a chat. Google does not publish figures per model, so sizes are estimated from prices.
 
 ---
 

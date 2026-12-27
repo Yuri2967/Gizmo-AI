@@ -825,9 +825,8 @@ document.addEventListener('DOMContentLoaded', async () => {
 
     function countTokens(session, model, usage) {
         if (!usage) return;
-        const total = core.usageTotal(usage);
-        session.tokens += total;
-        session.weightedTokens += total * core.impactMultiplier(model);
+        session.tokens += core.usageTotal(usage);
+        session.energy += core.usageEnergy(model, usage);
     }
 
     function addSources(list, more) {
@@ -1184,7 +1183,7 @@ document.addEventListener('DOMContentLoaded', async () => {
         e.target.value = '';
         if (!file) return;
         try {
-            const found = core.parseBackup(await file.text(), core.impactMultiplier);
+            const found = core.parseBackup(await file.text());
             if (!found.length) { toast('That file has no Gizmo chats in it.'); return; }
             // Never overwrite a chat that is as new as the one in the file.
             const fresh = found.filter((s) => !sessions.has(s.id) || sessions.get(s.id).timestamp < s.timestamp)
@@ -1210,8 +1209,8 @@ document.addEventListener('DOMContentLoaded', async () => {
     });
 
     $('open-impact').addEventListener('click', () => {
-        const power = current.weightedTokens * 0.001;
-        const water = current.weightedTokens * 0.01;
+        const power = current.energy;
+        const water = power * core.ML_PER_WH;
         const charges = power / 15;
         const bottles = water / 500;
         $('power-value').textContent = core.formatUnit(power, 'Wh');
@@ -1235,6 +1234,7 @@ document.addEventListener('DOMContentLoaded', async () => {
         else {
             if (generation && generation.session.id === message.id) return;
             const session = await store.get(message.id);
+            if (session && !Number.isFinite(session.energy)) session.energy = core.estimateEnergy(session); // a tab with an older version
             if (session) sessions.set(session.id, session);
         }
         const replaced = sessions.get(current.id);
@@ -1256,7 +1256,10 @@ document.addEventListener('DOMContentLoaded', async () => {
 
     try {
         await store.init(onExternalChange);
-        (await store.all()).forEach((s) => sessions.set(s.id, s));
+        (await store.all()).forEach((s) => {
+            if (!Number.isFinite(s.energy)) s.energy = core.estimateEnergy(s);
+            sessions.set(s.id, s);
+        });
     } catch (e) {
         console.error(e);
         toast('Chats cannot be saved in this browser mode. They will be lost when you close this tab.');
